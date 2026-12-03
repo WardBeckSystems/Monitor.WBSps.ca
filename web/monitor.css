@@ -1,0 +1,33 @@
+/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/* Monitoring (user, 2026-12-03): the M475A monitor modules (Cue/HP, then one per hardware output) and the
+   Bluetooth modules, in one rack between Loudness and Routing. Theme rules live in XTM's css/themes/. */
+
+/* ───── M475A (headphones-module.ts) ───── */
+/* The level wheel (endless, ten turns end to end), its LED ring lit up to the level */
+.wr-hp-mod .wr-hp-wheel { flex: none; align-self: center; width: min(120px, 90%); aspect-ratio: 1; cursor: grab; touch-action: none; border-radius: 50%; outline-offset: 2px; }
+.wr-hp-mod .wr-hp-wheel.is-turning { cursor: grabbing; }
+.wr-hp-mod .wr-hp-wheel:focus-visible { outline: 2px solid #38bdf8; }
+.wr-hp-wheel-art { display: block; width: 100%; height: 100%; }
+.wr-hp-leds circle { fill: #2a2e33; stroke: #0b0c0d; stroke-width: 0.4; }
+.wr-hp-leds circle.lit { fill: #4ade80; filter: drop-shadow(0 0 1.5px #22c55e); }
+.wr-hp-mod .wr-hp-phone { cursor: default; }
+.wr-hp-mod .wr-hp-ramp::after { animation: wr-hp-ramp 0.6s ease-in-out infinite alternate; }
+@keyframes wr-hp-ramp { from { opacity: 0.4; } to { opacity: 1; } }
+.wr-hp-mod .wr-hp-none { font: 700 0.58rem 'Helvetica Neue', Helvetica, Arial, sans-serif; opacity: 0.6; }
+.wr-hp-mod .wr-hp-list:has(> .wr-hp-none)::before { display: none; } /* no phones: no strip, just the words */
+.wr-hp-mod .wr-hp-none { align-self: center; }
+.wr-hp-mod.wr-hp-off > :not(.wbs-mod-top) { opacity: 0.35; pointer-events: none; }
+.wr-hp-mod .wr-hp-mute.active { background: radial-gradient(circle at 45% 35%, #fecaca, #ef4444 60%, #991b1b); color: #fff; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6); }
+/* Sticky south (user, 2026-12-01): INPUT at the top; the wheel, MUTE / MONO and CEILING at the foot of every
+   M475A, so they line up across the modules whatever the INPUT list's length. */
+.wr-hp-mod > .wr-hp-wheel { margin-top: auto; }
+.wr-hp-mod .wr-hp-wheel { width: 120px; }
+
+/* ───── Bluetooth (bluetooth-view.ts) ───── */
+#monitorStage { overflow: hidden !important; }
+#monitorStage .dv-cols.wbs-bay { height: 100%; box-sizing: border-box; padding: 0; overflow: hidden; }
+.bt-bay .dv-m498 .dv-sq { padding: 0; cursor: pointer; }
+.bt-bay .dv-m498 .dv-sq:disabled { cursor: default; opacity: 0.45; }
+.bt-bay .bt-off .dv-strip { opacity: 0.5; }
+.bt-bay .bt-busy .dv-sq { border: 1px dashed #ffe14d; }
+.bt-bay .bt-sym { font-weight: 400; }
