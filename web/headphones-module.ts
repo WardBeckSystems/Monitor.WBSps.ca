@@ -102,6 +102,8 @@ export class HeadphonesModule {
 
   /** the router's inputs on this M475A (Speakers, Cue/HP), else the TAP's buses */
   private link: RouterLink | null = null;
+  /** the TAP's own mute on this output (it plays the router's bus to the device itself) */
+  private tapMute = false;
   private unlink: (() => void) | null = null;
 
   /** `sink`: a hardware output's own M475A; none: the Cue/HP headphones */
@@ -133,8 +135,10 @@ export class HeadphonesModule {
     const o = d.outputs?.find((x) => x.sink === this.sink);
     if (!o) return null;
     const l = this.link;
+    this.tapMute = o.mute;
+    // MUTE is lit only while the output is silent: the router's browser path AND the TAP's own feed to it
     return { ...o, sources: d.sources, headphones: [], name: outputName(o),
-      ...(l?.level && l.muted ? { level: l.level(), mute: l.muted() } : {}) };
+      ...(l?.level && l.muted ? { level: l.level(), mute: l.muted() && o.mute } : {}) };
   }
 
   mount(): this {
@@ -163,8 +167,11 @@ export class HeadphonesModule {
         return;
       }
       if (d.hpKey === 'mute' && this.link?.setMute && this.link.muted) {
-        this.link.setMute(!this.link.muted());
-        this.paint();
+        // both paths to the output follow the key: the router's (the browser's monitor) and the TAP's
+        const mute = !this.st.mute;
+        this.link.setMute(mute);
+        this.tapMute = mute;
+        this.send({ mute });
         return;
       }
       // an output's M475A lets go when its lit key is pressed again (Cue/HP always listens)
@@ -307,7 +314,7 @@ export class HeadphonesModule {
         b.disabled = ok.get(+b.dataset.hpRow!) === false;
       });
       if (this.link.muted) {
-        s.mute = this.link.muted();
+        s.mute = this.link.muted() && this.tapMute;
         if (this.link.level && Date.now() - this.turnedAt > 1500) s.level = this.link.level();
       }
     }

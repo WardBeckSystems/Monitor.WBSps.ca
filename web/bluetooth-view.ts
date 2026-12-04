@@ -42,8 +42,8 @@ export class BluetoothView {
     this.el.classList.add('dv-cols', 'bt-bay');
     this.el.insertAdjacentHTML('beforeend', `
         <i class="wbs-spacer" aria-hidden="true"></i>
-        <section class="dv-rack" aria-label="Bluetooth devices" id="btDevices"></section>
-        <section class="dv-m498 bt-tools" aria-label="Bluetooth radio" id="btTools"></section>`);
+        <section class="dv-m498 bt-tools" aria-label="Bluetooth radio" id="btTools"></section>
+        <section class="dv-rack" aria-label="Bluetooth devices" id="btDevices"></section>`);
     this.el.addEventListener('click', (e) => this.click(e));
     this.poll();
     this.timer = window.setInterval(() => { if (this.el.offsetParent !== null) this.poll(); }, POLL_MS);
