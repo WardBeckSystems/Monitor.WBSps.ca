@@ -38,6 +38,7 @@ export const outputName = (o: HwOutState): string =>
 
 // The router's side of an M475A is the router's to define (WebRouter src/types.ts)
 import type { RouterLink } from '../../WebRouter/src';
+import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 export type { RouterLink };
 
 /** One GET /api/headphones shared by every M475A in the bay (and the bank), at most one a second. */
@@ -115,6 +116,69 @@ export class HeadphonesModule {
   /** `sink`: a hardware output's own M475A; none: the Cue/HP headphones */
   constructor(private el: HTMLElement, private daemonUrl: string, private sink = '') {}
 
+  /** Every M475A on the page, for the one API card resolver (src/app/api-hover.ts) */
+  private static live = new Set<HeadphonesModule>();
+  private static hovering = false;
+  private static hover(): void {
+    if (HeadphonesModule.hovering) return;
+    HeadphonesModule.hovering = true;
+    registerApiHover((el) => {
+      for (const m of HeadphonesModule.live) {
+        if (!m.el.isConnected) { HeadphonesModule.live.delete(m); continue; } // taken out of the bay: its timer has stopped too
+        const t = m.apiOf(el);
+        if (t) return t;
+      }
+      return null;
+    });
+  }
+
+  /** What an M475A control is on the Audio Tap, for the card a resting pointer opens. */
+  private apiOf(el: Element): ApiTarget | null {
+    if (!this.el.contains(el)) return null;
+    const s = this.st;
+    const out = this.sink ? s?.name || this.sink : 'Cue/HP';
+    const module = `M475A ${out}`;
+    const does = this.sink
+      ? `The hardware output ${this.sink}'s monitor module: its input, level, MUTE, MONO and the CEILING its limiter never passes`
+      : 'The Cue/HP headphones: what they hear, their level, MUTE, MONO and the CEILING the TAP\'s limiter never lets them pass';
+    const read = (f: string) => `/api/headphones → ${this.sink ? `outputs[sink="${this.sink}"].${f}` : f}`;
+    const post = (control: string, value: string, range: string, body: Record<string, unknown>, f: string): ApiTarget =>
+      ({ module, does, control, value, range, method: 'POST', path: '/api/headphones', body: this.sink ? { ...body, sink: this.sink } : body, read: read(f) });
+    const onOff = (v: boolean | undefined) => (v ? 'on' : 'off');
+    const h = el as HTMLElement;
+    const d = h.dataset ?? {};
+    if (d.hpSrc !== undefined) {
+      const lit = s?.source === d.hpSrc;
+      const label = SOURCES.find(([b]) => b === s?.source)?.[1] ?? (s?.source || 'off');
+      return post(`INPUT ${h.textContent?.trim() ?? d.hpSrc}`, label, `source: ${SOURCES.map(([b]) => b).join(' | ')}${this.sink ? ' | "" (off)' : ''}`,
+        { source: this.sink && lit ? '' : d.hpSrc }, 'source');
+    }
+    if (d.hpRow !== undefined && this.link) {
+      const row = +d.hpRow;
+      const label = this.link.inputs().find((i) => i.row === row)?.label ?? `row ${row}`;
+      const on = this.link.selected() === row;
+      return { module, does, control: `INPUT ${label}`, value: on ? 'on' : 'off', range: 'one input at a time; pressed again: off',
+        method: 'LOCAL', path: `the router's crosspoint ${label} → ${this.sink ? 'Speakers' : 'Cue/HP'}${this.sink ? '' : ' (and POST /api/headphones {"source":"wbs_hw2"}: the headphones hear the Cue/HP bus)'}` };
+    }
+    if (d.hpKey === 'mute') {
+      const both = !!(this.link?.setMute && this.link.muted);
+      return post('MUTE', onOff(s?.mute), both ? 'true | false (the router\'s Speakers mute in the page follows the key too)' : 'true | false', { mute: !s?.mute }, 'mute');
+    }
+    if (d.hpKey === 'mono') return post('MONO', onOff(s?.mono), 'true | false: L + R in both ears', { mono: !s?.mono }, 'mono');
+    if (d.hpCeil !== undefined) {
+      return post(`CEILING ${d.hpCeil}`, s ? `${s.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24)', { ceiling_db: +d.hpCeil }, 'ceiling_db');
+    }
+    if (h.matches('.wr-hp-wheel')) {
+      const v = this.level < 0 ? s?.level ?? 0 : this.level;
+      if (this.link?.setLevel) {
+        return { module, does, control: 'LEVEL', value: `${Math.round(v * 100)} %`, range: '0 … 1, ten turns end to end; double-click: 0.5',
+          method: 'LOCAL', path: 'the router\'s Speakers monitor gain (WebRouter setSpeakerLevel)' };
+      }
+      return post('LEVEL', `${Math.round(v * 100)} %`, 'level: 0 … 1, ten turns end to end; double-click: 0.5', { level: Math.round(v * 1000) / 1000 }, 'level');
+    }
+    return null;
+  }
+
   /** Give the INPUT keys to the router (the Speakers / Cue/HP) or back to the TAP's buses (null). */
   setLink(link: RouterLink | null): this {
     if (link === this.link) return this;
@@ -148,6 +212,8 @@ export class HeadphonesModule {
   }
 
   mount(): this {
+    HeadphonesModule.hover();
+    HeadphonesModule.live.add(this);
     this.el.innerHTML = `
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">CUE / HEADPHONES</div>
       <div class="wbs-mod-label wr-hp-name">${this.sink ? '' : 'Cue/HP'}</div>
@@ -382,4 +448,9 @@ export function bindSoftStart(box: HTMLInputElement | null): void {
   });
   read();
   setInterval(read, 5000);
+  registerApiHover((el) => (el !== box && el !== box.closest('label') ? null : {
+    module: 'MONITOR OVERLOAD PROTECTION', does: 'Soft start: every M475A fades up from -40 dB',
+    control: 'Soft start', value: box.checked ? 'on' : 'off', range: 'soft_start: true | false',
+    method: 'POST', path: '/api/headphones', body: { soft_start: !box.checked }, read: '/api/headphones → soft_start',
+  }));
 }

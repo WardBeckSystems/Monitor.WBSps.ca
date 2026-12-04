@@ -11,6 +11,8 @@
  * Devices with no name (BLE beacons heard as an address only) are left out.
  */
 
+import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
+
 const DAEMON = 'http://localhost:8467';
 const POLL_MS = 1500;
 
@@ -37,8 +39,63 @@ export class BluetoothView {
 
   constructor(private el: HTMLElement) {}
 
+  /** Every Bluetooth view on the page, for the one API card resolver (src/app/api-hover.ts) */
+  private static live = new Set<BluetoothView>();
+  private static hovering = false;
+
+  /** What a Bluetooth key is on the Audio Tap, for the card a resting pointer opens. */
+  private apiOf(el: Element): ApiTarget | null {
+    if (!el.closest('#btTools, #btDevices') || !this.el.contains(el)) return null;
+    const h = el as HTMLElement;
+    const d = this.d;
+    const module = 'M498 Bluetooth';
+    const does = 'The TAP\'s Bluetooth (bluetoothctl): the radio, a scan for devices around it, and each device connected, paired, trusted or forgotten';
+    const yes = (v: unknown) => (v ? 'yes' : 'no');
+    const post = (control: string, value: string, range: string, body: Record<string, unknown>, f: string): ApiTarget =>
+      ({ module, does, control, value, range, method: 'POST', path: '/api/bluetooth', body, read: `/api/bluetooth → ${f}` });
+    // a radio row's strip speaks for its key
+    const tool = h.matches('[data-bt]') ? h.dataset.bt : h.matches('#btTools .dv-row') ? h.querySelector<HTMLElement>('[data-bt]')?.dataset.bt : undefined;
+    if (tool) {
+      if (tool === 'scan') return post('SCAN', d?.scanning ? 'scanning' : 'off', 'true | false (a scan stops itself after 60 s)', { scan: !d?.scanning }, 'scanning');
+      if (tool === 'power') return post('RADIO', d?.controller?.powered ? 'on' : 'off', 'true | false', { power: !d?.controller?.powered }, 'controller.powered');
+      const s = this.dev(this.sel);
+      const address = this.sel || 'AA:BB:CC:DD:EE:FF';
+      const name = s ? `${tool.toUpperCase()} ${s.name}` : tool.toUpperCase();
+      const at = `devices[address="${address}"]`;
+      if (tool === 'pair') return post(name, s ? yes(s.paired) : 'no device chosen', 'action: pair (trusts it first)', { address, action: 'pair' }, `${at}.paired`);
+      if (tool === 'trust') return post(name, s ? yes(s.trusted) : 'no device chosen', 'action: trust | untrust', { address, action: s?.trusted ? 'untrust' : 'trust' }, `${at}.trusted`);
+      if (tool === 'forget') return post(name, s ? `paired ${yes(s.paired)}, trusted ${yes(s.trusted)}` : 'no device chosen', 'action: forget (bluetoothctl remove)', { address, action: 'forget' }, at);
+      return null;
+    }
+    const key = h.matches('#btDevices [data-key]') ? h.dataset.key : undefined;
+    if (key) {
+      const x = this.dev(key);
+      return post(x?.name ?? key, x?.connected ? 'connected' : 'not connected', 'action: connect (trusts and pairs first) | disconnect',
+        { address: key, action: x?.connected ? 'disconnect' : 'connect' }, `devices[address="${key}"].connected`);
+    }
+    const row = h.matches('#btDevices [data-row]') ? h.dataset.row : undefined;
+    if (row) {
+      const x = this.dev(row);
+      return { module, does, control: x?.name ?? row, value: this.sel === row ? 'chosen' : 'not chosen', range: `${row}${x?.paired ? ' · paired' : ''}${x?.trusted ? ' · trusted' : ''}`,
+        method: 'LOCAL', path: 'chooses the device PAIR, TRUST and FORGET act on' };
+    }
+    return null;
+  }
+
   /** Stands its modules in `this.el`, a bay (the Monitoring rack's, after the M475As). */
   build(): this {
+    BluetoothView.live.add(this);
+    if (!BluetoothView.hovering) {
+      BluetoothView.hovering = true;
+      registerApiHover((el) => {
+        for (const v of BluetoothView.live) {
+          if (!v.el.isConnected) continue;
+          const t = v.apiOf(el);
+          if (t) return t;
+        }
+        return null;
+      });
+    }
     this.el.classList.add('dv-cols', 'bt-bay');
     this.el.insertAdjacentHTML('beforeend', `
         <i class="wbs-spacer" aria-hidden="true"></i>
@@ -51,6 +108,7 @@ export class BluetoothView {
   }
 
   destroy(): void {
+    BluetoothView.live.delete(this);
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
   }
