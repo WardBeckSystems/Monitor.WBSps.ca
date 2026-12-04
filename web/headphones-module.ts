@@ -14,6 +14,8 @@
 
 interface HpState {
   level: number; ceiling_db: number; mute: boolean; mono: boolean; source: string; peak_db: number;
+  /** what its source carries, every channel (dBFS peak): six from the TAP's 5.1 points, folded to stereo at the output */
+  source_db?: number[];
   sources: { bus: string; label: string }[];
   headphones: { sink: string; label: string; kind: 'bluetooth' | 'wired'; feeding: boolean; ramping: boolean }[];
   /** every other hardware output's M475A (the TAP's `outputs`) */
@@ -24,7 +26,11 @@ interface HpState {
 export interface HwOutState {
   sink: string; label: string; card: string; card_name: string; level: number; ceiling_db: number; source: string;
   mute: boolean; mono: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
+  source_db?: number[];
 }
+
+/** The channel names a bar per channel takes (5.1: SMPTE / ITU order). */
+const CH_NAMES: Record<number, string[]> = { 1: ['M'], 2: ['L', 'R'], 6: ['L', 'R', 'C', 'LFE', 'Ls', 'Rs'] };
 
 /** "GP104 High Definition Audio Controller Digital Stereo (HDMI 2)" → "HDMI 2"; the output that HW 1 reaches is the Speakers. */
 export const outputName = (o: HwOutState): string =>
@@ -145,6 +151,7 @@ export class HeadphonesModule {
     this.el.innerHTML = `
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">CUE / HEADPHONES</div>
       <div class="wbs-mod-label wr-hp-name">${this.sink ? '' : 'Cue/HP'}</div>
+      <div class="wr-chbars wr-hp-chbars" data-hp-ch hidden title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
       <div class="wbs-mod-grp wr-hp-inputs" data-title="INPUT">${this.inputKeys()}</div>
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
       <div class="wr-hp-wheel" role="slider" tabindex="0" aria-label="${this.sink ? 'Output' : 'Headphone'} level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
@@ -300,6 +307,19 @@ export class HeadphonesModule {
     w.setAttribute('aria-valuetext', `${pct}%`);
   }
 
+  /** A bar per channel of what it monitors (peak dBFS, -60 … 0), while it feeds. */
+  private paintChannels(db: number[]): void {
+    const box = this.el.querySelector<HTMLElement>('[data-hp-ch]');
+    if (!box) return;
+    box.hidden = !db.length;
+    if (!db.length) return;
+    if (box.childElementCount !== db.length) {
+      const names = CH_NAMES[db.length];
+      box.innerHTML = db.map((_, c) => `<i title="${names?.[c] ?? `CH ${c + 1}`}"></i>`).join('');
+    }
+    db.forEach((v, c) => (box.children[c] as HTMLElement).style.setProperty('--h', `${Math.max(0, Math.min(100, ((v + 60) / 60) * 100)).toFixed(0)}%`));
+  }
+
   private paint(): void {
     const s = this.st;
     this.el.classList.toggle('wr-hp-off', !s);
@@ -327,6 +347,7 @@ export class HeadphonesModule {
       if (this.level >= 0) this.spin += (s.level - this.level) * TURNS * 360;
       this.paintKnob(s.level);
     }
+    this.paintChannels(s.source_db ?? []);
     const list = this.el.querySelector<HTMLElement>('.wr-hp-list');
     if (!list) return;
     const key = JSON.stringify(s.headphones);
