@@ -360,3 +360,26 @@ export class HeadphonesModule {
     }
   }
 }
+
+/**
+ * Settings → MONITOR OVERLOAD PROTECTION · Soft start (user, 2026-12-04: "I love the soft recovery … be sure that is a
+ * check box"): the TAP's `soft_start`, every M475A fading up from -40 dB. The box follows the TAP; a click sets it.
+ */
+export function bindSoftStart(box: HTMLInputElement | null): void {
+  if (!box) return;
+  const API = 'http://localhost:8467/api/headphones';
+  let touched = 0;
+  const read = () => {
+    if (document.hidden || Date.now() - touched < 2000) return;
+    fetch(API, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      box.disabled = !d;
+      if (d && typeof d.soft_start === 'boolean') box.checked = d.soft_start;
+    }).catch(() => { box.disabled = true; });
+  };
+  box.addEventListener('change', () => {
+    touched = Date.now();
+    void fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soft_start: box.checked }) }).catch(() => {});
+  });
+  read();
+  setInterval(read, 5000);
+}
