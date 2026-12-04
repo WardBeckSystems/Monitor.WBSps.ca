@@ -143,7 +143,7 @@ export class HeadphonesModule {
 
   mount(): this {
     this.el.innerHTML = `
-      <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div>
+      <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">CUE / HEADPHONES</div>
       <div class="wbs-mod-label wr-hp-name">${this.sink ? '' : 'Cue/HP'}</div>
       <div class="wbs-mod-grp wr-hp-inputs" data-title="INPUT">${this.inputKeys()}</div>
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}

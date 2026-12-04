@@ -124,7 +124,7 @@ export class BluetoothView {
     const chunks: string[][] = [];
     for (let i = 0; i < Math.max(1, rows.length); i += 8) chunks.push(rows.slice(i, i + 8));
     this.el.querySelector('#btDevices')!.innerHTML = chunks.map((c, i) => `<div class="dv-m498">
-        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>ᛒ${chunks.length > 1 ? ` ${i + 1}` : ''}</span></div>
+        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">ᛒ${chunks.length > 1 ? ` ${i + 1}` : ''}</div>
         <div class="dv-m498-body">${c.length ? c.join('') : `<div class="dv-empty">${empty}</div>`}</div>
         <i class="dv-screw dv-screw-bottom"></i>
       </div>`).join('');
@@ -135,7 +135,7 @@ export class BluetoothView {
     const tool = (id: string, sym: string, word: string, lit: boolean, enabled: boolean) =>
       `<div class="dv-row${lit ? ' dv-live' : ''}${enabled ? '' : ' bt-off'}"><span class="dv-strip"><span class="dv-name"><span class="bt-sym" aria-hidden="true">${sym}</span> ${word}</span></span><button type="button" class="dv-sq" data-bt="${id}" aria-pressed="${lit}" ${enabled ? '' : 'disabled'} aria-label="${word}"></button></div>`;
     this.el.querySelector('#btTools')!.innerHTML = `
-      <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>BT</span></div>
+      <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">BLUETOOTH</div>
       <div class="dv-m498-body">
         ${tool('scan', '🔍', 'Scan', !!d?.scanning, on && !!d?.controller?.powered)}
         ${tool('power', '⏻', 'Radio', !!d?.controller?.powered, on)}
