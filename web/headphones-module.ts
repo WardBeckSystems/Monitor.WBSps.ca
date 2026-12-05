@@ -41,6 +41,7 @@ import type { RouterLink } from '../../WebRouter/src';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
+import { setDotName } from '../../src/views/xtm/lib/dot-name';
 export type { RouterLink };
 
 /** One GET /api/headphones shared by every M475A in the bay (and the bank), at most one a second. */
@@ -224,7 +225,7 @@ export class HeadphonesModule {
     HeadphonesModule.live.add(this);
     this.el.innerHTML = `
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">CUE / HEADPHONES</div>
-      <div class="wbs-mod-label wr-hp-name">${this.sink ? '' : 'Cue/HP'}</div>
+      <div class="wbs-mod-label wr-hp-name"></div>
       <div class="wr-chbars wr-hp-chbars" data-hp-ch hidden title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
       ${this.inputKeys()}
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
@@ -399,7 +400,8 @@ export class HeadphonesModule {
     this.el.classList.toggle('wr-hp-off', !s);
     if (!s) return;
     const name = this.el.querySelector<HTMLElement>('.wr-hp-name');
-    if (name && s.name && name.textContent !== s.name) name.textContent = s.name;
+    // the output's name: a label, so yellow dot matrix, 8 characters (user, 2026-12-05: "should be dot matrix yellow label")
+    if (s.name) setDotName(name, s.name, 8, 'yellow');
     if (this.link) {
       if (this.link.muted) {
         s.mute = this.link.muted() && this.tapMute;
