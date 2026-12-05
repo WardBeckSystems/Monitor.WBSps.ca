@@ -39,6 +39,7 @@ export const outputName = (o: HwOutState): string =>
 // The router's side of an M475A is the router's to define (WebRouter src/types.ts)
 import type { RouterLink } from '../../WebRouter/src';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
+import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
 export type { RouterLink };
 
 /** One GET /api/headphones shared by every M475A in the bay (and the bank), at most one a second. */
@@ -150,7 +151,7 @@ export class HeadphonesModule {
     if (d.hpSrc !== undefined) {
       const lit = s?.source === d.hpSrc;
       const label = SOURCES.find(([b]) => b === s?.source)?.[1] ?? (s?.source || 'off');
-      return post(`INPUT ${h.textContent?.trim() ?? d.hpSrc}`, label, `source: ${SOURCES.map(([b]) => b).join(' | ')}${this.sink ? ' | "" (off)' : ''}`,
+      return post(`INPUT ${SOURCES.find(([b]) => b === d.hpSrc)?.[1] ?? (d.hpSrc || 'off')}`, label, `source: ${SOURCES.map(([b]) => b).join(' | ')}${this.sink ? ' | "" (off)' : ''}`,
         { source: this.sink && lit ? '' : d.hpSrc }, 'source');
     }
     if (d.hpRow !== undefined && this.link) {
@@ -187,18 +188,23 @@ export class HeadphonesModule {
     this.link = link;
     this.unlink = link ? link.onChange(() => this.paint()) : null;
     const grp = this.el.querySelector<HTMLElement>('.wr-hp-inputs');
-    if (grp) grp.innerHTML = this.inputKeys();
+    if (grp) grp.outerHTML = this.inputKeys();
     this.paint();
     return this;
   }
 
-  /** INPUT: the router's inputs (latching, one at a time) or the TAP buses. */
+  /** INPUT as a ring (user, 2026-12-04: "m475a need the red dot matrix for inputs"): a red screen saying the
+   *  input, BACK and NEXT round the router's inputs (or the TAP buses), OFF among them where the output can be off. */
   private inputKeys(): string {
-    const keys = this.link
-      ? this.link.inputs().map(({ row, label }) => `<button type="button" class="wbs-sel" data-hp-row="${row}" title="${esc(label)} on ${this.sink ? 'the speakers' : 'Cue/HP'} (press again: off)"><span>${esc(label)}</span></button>`)
-      : SOURCES.map(([b, l]) => `<button type="button" class="wbs-sel" data-hp-src="${b}" title="${this.sink ? `This output plays ${l} (press again: off)` : `The headphones hear ${l}`}"><span>${l}</span></button>`);
-    return `<div class="wbs-sels" style="--wbs-keys:1" role="radiogroup" aria-label="${this.sink ? 'Output' : 'Headphones'} input">${keys.join('')}</div>`;
+    return stepHtml('INPUT', 'input', `${this.sink ? 'Output' : 'Headphones'} input`).replace('class="wbs-mod-grp dm-step"', 'class="wbs-mod-grp dm-step wr-hp-inputs"');
   }
+
+  /** The ring's states: the router's inputs (row -1: none) or the TAP buses ("": off, an output only). */
+  private inputOpts(): StepOpt[] {
+    if (this.link) return [['-1', 'Off', 'Nothing routed here'], ...this.link.inputs().map(({ row, label }): StepOpt => [String(row), label, `${label} on ${this.sink ? 'the speakers' : 'Cue/HP'}`])];
+    return [...(this.sink ? [['', 'Off', 'This output plays nothing'] as StepOpt] : []), ...SOURCES.map(([b, l]): StepOpt => [b, l, this.sink ? `This output plays ${l}` : `The headphones hear ${l}`])];
+  }
+  private inputAttrs(v: string): Record<string, string> { return this.link ? { 'hp-row': v } : { 'hp-src': v }; }
 
   /** This module's slice of the TAP's status (an output's M475A in the Cue/HP shape). */
   private view(d: HpState | null): HpState | null {
@@ -219,7 +225,7 @@ export class HeadphonesModule {
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">CUE / HEADPHONES</div>
       <div class="wbs-mod-label wr-hp-name">${this.sink ? '' : 'Cue/HP'}</div>
       <div class="wr-chbars wr-hp-chbars" data-hp-ch hidden title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
-      <div class="wbs-mod-grp wr-hp-inputs" data-title="INPUT">${this.inputKeys()}</div>
+      ${this.inputKeys()}
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
       <div class="wr-hp-wheel" role="slider" tabindex="0" aria-label="${this.sink ? 'Output' : 'Headphone'} level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
         title="${this.sink ? 'Output' : 'Headphone'} level: spin the wheel (ten turns end to end; spin faster for bigger steps), or scroll; double-click: half">${wheelArt()}</div>
@@ -229,6 +235,7 @@ export class HeadphonesModule {
       <div class="wbs-mod-grp" data-title="CEILING dBFS"><div class="wbs-keys" style="--wbs-keys:2" role="radiogroup" aria-label="Loudest the headphones may ever get">${CEILINGS.map(([v, l]) =>
         `<button type="button" class="wbs-key" data-hp-ceil="${v}" title="Never louder than ${l} dBFS peak${v === -12 ? ' (normal)' : ''}">${l}</button>`).join('')}</div></div>`;
     this.el.addEventListener('click', (e) => {
+      if (stepScreenClick(e, () => this.inputOpts(), (_g, v) => this.inputAttrs(v))) return;
       const b = (e.target as HTMLElement).closest<HTMLElement>('button');
       if (!b || !this.st) return;
       const d = b.dataset;
@@ -249,7 +256,7 @@ export class HeadphonesModule {
         return;
       }
       // an output's M475A lets go when its lit key is pressed again (Cue/HP always listens)
-      if (d.hpSrc) this.send({ source: this.sink && this.st.source === d.hpSrc ? '' : d.hpSrc });
+      if (d.hpSrc !== undefined) this.send({ source: this.sink && this.st.source === d.hpSrc ? '' : d.hpSrc });
       else if (d.hpCeil) this.send({ ceiling_db: +d.hpCeil });
       else if (d.hpKey === 'mute' || d.hpKey === 'mono') this.send({ [d.hpKey]: !this.st[d.hpKey] });
     });
@@ -394,18 +401,14 @@ export class HeadphonesModule {
     const name = this.el.querySelector<HTMLElement>('.wr-hp-name');
     if (name && s.name && name.textContent !== s.name) name.textContent = s.name;
     if (this.link) {
-      const on = this.link.selected();
-      const ok = new Map(this.link.inputs().map((i) => [i.row, i.ok]));
-      this.el.querySelectorAll<HTMLButtonElement>('[data-hp-row]').forEach((b) => {
-        b.classList.toggle('active', +b.dataset.hpRow! === on);
-        b.disabled = ok.get(+b.dataset.hpRow!) === false;
-      });
       if (this.link.muted) {
         s.mute = this.link.muted() && this.tapMute;
         if (this.link.level && Date.now() - this.turnedAt > 1500) s.level = this.link.level();
       }
     }
-    this.el.querySelectorAll<HTMLElement>('[data-hp-src]').forEach((b) => b.classList.toggle('active', b.dataset.hpSrc === s.source));
+    // INPUT: the screen says it, BACK and NEXT point either side of it
+    const ring = this.el.querySelector('.wr-hp-inputs');
+    if (ring) paintStep(ring, this.inputOpts(), this.link ? String(this.link.selected()) : s.source ?? '', (v) => this.inputAttrs(v));
     this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => b.classList.toggle('active', +b.dataset.hpCeil! === s.ceiling_db));
     this.el.querySelector('[data-hp-key="mute"]')?.classList.toggle('active', s.mute);
     this.el.querySelector('[data-hp-key="mono"]')?.classList.toggle('active', s.mono);
