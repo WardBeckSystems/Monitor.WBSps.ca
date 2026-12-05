@@ -41,3 +41,6 @@
 .bt-bay .bt-dm circle[fill="#3aa8ff"] { filter: drop-shadow(0 0 0.4px #3aa8ff); }
 .bt-bay .bt-off .dv-strip.bt-dm-strip { opacity: 1; }
 .bt-bay .bt-off .bt-dm { opacity: 0.35; }
+/* the M498 in halves: the radio's five keys on top, five devices below a rule (bluetooth-view.ts) */
+.bt-bay .bt-tools .bt-half { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.bt-bay .bt-tools .bt-devs { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); }

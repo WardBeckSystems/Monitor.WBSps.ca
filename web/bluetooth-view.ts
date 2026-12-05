@@ -102,7 +102,7 @@ export class BluetoothView {
     this.el.insertAdjacentHTML('beforeend', `
         <i class="wbs-spacer" aria-hidden="true"></i>
         <section class="dv-m498 bt-tools" aria-label="Bluetooth radio" id="btTools"></section>
-        <section class="dv-rack" aria-label="Bluetooth devices" id="btDevices"></section>`);
+        <section class="dv-rack" aria-label="More Bluetooth devices" id="btDevices"></section>`);
     this.el.addEventListener('click', (e) => this.click(e));
     this.poll();
     this.stopTimer?.();
@@ -181,11 +181,15 @@ export class BluetoothView {
           ${dotName(`${String(x.name)}`, 14, 'bt-dm', 'blue')}${dotName(sub, 20, 'bt-dm bt-dm-sub', 'blue')}<span class="bt-sym" hidden>${sym}</span>
         </span><button type="button" class="dv-sq" data-key="${esc(x.address)}" aria-pressed="${!!x.connected}" aria-label="${x.connected ? 'Disconnect' : 'Connect'} ${esc(x.name)}"></button></div>`;
     });
+    // one module (user, 2026-12-05: "the blue tooth should be a top and bottom half of one module"): the radio on the
+    // top half, the first HALF devices on the bottom; more devices, another M498 of 8 for each 8 more
+    const HALF = 5;
+    const first = rows.slice(0, HALF);
     const chunks: string[][] = [];
-    for (let i = 0; i < Math.max(1, rows.length); i += 8) chunks.push(rows.slice(i, i + 8));
+    for (let i = HALF; i < rows.length; i += 8) chunks.push(rows.slice(i, i + 8));
     this.el.querySelector('#btDevices')!.innerHTML = chunks.map((c, i) => `<div class="dv-m498">
-        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">ᛒ${chunks.length > 1 ? ` ${i + 1}` : ''}</div>
-        <div class="dv-m498-body">${c.length ? c.join('') : `<div class="dv-empty">${empty}</div>`}</div>
+        <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">ᛒ ${i + 2}</div>
+        <div class="dv-m498-body">${c.join('')}</div>
         <i class="dv-screw dv-screw-bottom"></i>
       </div>`).join('');
 
@@ -196,13 +200,14 @@ export class BluetoothView {
       `<div class="dv-row${lit ? ' dv-live' : ''}${enabled ? '' : ' bt-off'}"><span class="dv-strip bt-dm-strip" title="${word}">${dotName(word, 8, 'bt-dm', 'blue')}<span class="bt-sym" hidden>${sym}</span></span><button type="button" class="dv-sq" data-bt="${id}" aria-pressed="${lit}" ${enabled ? '' : 'disabled'} aria-label="${word}"></button></div>`;
     this.el.querySelector('#btTools')!.innerHTML = `
       <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">BLUETOOTH</div>
-      <div class="dv-m498-body">
+      <div class="bt-half"><div class="dv-m498-body">
         ${tool('scan', '🔍', 'Scan', !!d?.scanning, on && !!d?.controller?.powered)}
         ${tool('power', '⏻', 'Radio', !!d?.controller?.powered, on)}
         ${tool('pair', '🔗', 'Pair', !!s?.paired, on && !!s)}
         ${tool('trust', '✔', 'Trust', !!s?.trusted, on && !!s)}
         ${tool('forget', '✖', 'Forget', false, on && !!s && (s.paired || s.trusted))}
-      </div>
+      </div></div>
+      <div class="bt-half bt-devs"><div class="dv-m498-body">${first.length ? first.join('') : `<div class="dv-empty">${empty}</div>`}</div></div>
       <i class="dv-screw dv-screw-bottom"></i>`;
   }
 }
