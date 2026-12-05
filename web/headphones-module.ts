@@ -40,8 +40,8 @@ export const outputName = (o: HwOutState): string =>
 import type { RouterLink } from '../../WebRouter/src';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 import { shownEvery } from '../../src/modules/visible-loop';
-import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
-import { setDotName } from '../../src/views/xtm/lib/dot-name';
+import { type StepOpt } from '../../src/views/xtm/lib/dot-step';
+import { dotName, setDotName } from '../../src/views/xtm/lib/dot-name';
 export type { RouterLink };
 
 /** One GET /api/headphones shared by every M475A in the bay (and the bank), at most one a second. */
@@ -195,10 +195,12 @@ export class HeadphonesModule {
     return this;
   }
 
-  /** INPUT as a ring (user, 2026-12-04: "m475a need the red dot matrix for inputs"): a red screen saying the
-   *  input, BACK and NEXT round the router's inputs (or the TAP buses), OFF among them where the output can be off. */
+  /** INPUT as a list of red dot-matrix screens, a lamp beside each, like the IFB's INTERRUPT ORDER (user, 2026-12-05:
+   *  "need a list with selectors" … "dot matrix list like the ifb"; was a BACK / NEXT ring): every input at once,
+   *  a click picks it, the one playing lit green (screen and lamp); pressed again it lets go (an output; Cue/HP
+   *  always listens). Rows drawn by paint(). */
   private inputKeys(): string {
-    return stepHtml('INPUT', 'input', `${this.sink ? 'Output' : 'Headphones'} input`).replace('class="wbs-mod-grp dm-step"', 'class="wbs-mod-grp dm-step wr-hp-inputs"');
+    return `<div class="wbs-mod-grp wr-hp-inputs" data-title="INPUT" role="radiogroup" aria-label="${this.sink ? 'Output' : 'Headphones'} input"></div>`;
   }
 
   /** The ring's states: the router's inputs (row -1: none) or the TAP buses ("": off, an output only). */
@@ -237,7 +239,6 @@ export class HeadphonesModule {
       <div class="wbs-mod-grp" data-title="CEILING dBFS"><div class="wbs-keys" style="--wbs-keys:2" role="radiogroup" aria-label="Loudest the headphones may ever get">${CEILINGS.map(([v, l]) =>
         `<button type="button" class="wbs-key" data-hp-ceil="${v}" title="Never louder than ${l} dBFS peak${v === -12 ? ' (normal)' : ''}">${l}</button>`).join('')}</div></div>`;
     this.el.addEventListener('click', (e) => {
-      if (stepScreenClick(e, () => this.inputOpts(), (_g, v) => this.inputAttrs(v))) return;
       const b = (e.target as HTMLElement).closest<HTMLElement>('button');
       if (!b || !this.st) return;
       const d = b.dataset;
@@ -408,11 +409,19 @@ export class HeadphonesModule {
         if (this.link.level && Date.now() - this.turnedAt > 1500) s.level = this.link.level();
       }
     }
-    // INPUT: the screen says it, BACK and NEXT point either side of it
-    const ring = this.el.querySelector('.wr-hp-inputs');
+    // INPUT: every input a row, the one playing green (user, 2026-12-04: "it should go from red to green")
+    const ins = this.el.querySelector<HTMLElement>('.wr-hp-inputs');
     const cur = this.link ? String(this.link.selected()) : s.source ?? '';
-    // green while something plays here, red when OFF (user, 2026-12-04: "it should go from red to green")
-    if (ring) paintStep(ring, this.inputOpts(), cur, (v) => this.inputAttrs(v), cur !== '-1' && cur !== '');
+    const opts = this.inputOpts().filter(([v]) => v !== '-1' && v !== ''); // off: the lit row pressed again
+    const sig = JSON.stringify([opts.map(([v, l]) => [v, l]), cur]);
+    if (ins && ins.dataset.sig !== sig) {
+      ins.dataset.sig = sig;
+      ins.innerHTML = opts.map(([v, l, t]) => {
+        const on = v === cur;
+        const attrs = Object.entries(this.inputAttrs(v)).map(([a, x]) => ` data-${a}="${esc(x)}"`).join('');
+        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attrs} role="radio" aria-checked="${on}" title="${esc(t ?? l)}${on && this.sink ? ' (press again: off)' : ''}"><i class="wr-hp-lamp"></i>${dotName(l.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
+      }).join('');
+    }
     this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => b.classList.toggle('active', +b.dataset.hpCeil! === s.ceiling_db));
     this.el.querySelector('[data-hp-key="mute"]')?.classList.toggle('active', s.mute);
     this.el.querySelector('[data-hp-key="mono"]')?.classList.toggle('active', s.mono);

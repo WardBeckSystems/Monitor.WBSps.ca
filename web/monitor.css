@@ -44,5 +44,14 @@
 /* the M498 in halves: the radio's five keys on top, five devices below a rule (bluetooth-view.ts) */
 .bt-bay .bt-tools .bt-half { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .bt-bay .bt-tools .bt-devs { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+/* INPUT: a list of red dot-matrix screens, a lamp beside each, like the IFB's INTERRUPT ORDER (user, 2026-12-05:
+   "dot matrix list like the ifb"); the input playing lit green, lamp and screen (if it glows it goes) */
+.wr-hp-inputs { display: flex; flex-direction: column; gap: 3px; }
+.wr-hp-irow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 9px minmax(0, 1fr); align-items: center; gap: 5px; cursor: pointer; }
+.wr-hp-irow .dm-name { width: 100%; max-width: none; padding: 2px 3px; box-sizing: border-box; }
+.wr-hp-irow:hover .dm-name, .wr-hp-irow:focus-visible .dm-name { outline: 1px solid rgba(255, 59, 47, 0.55); outline-offset: 1px; }
+.wr-hp-irow.active .dm-name { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px #39ff6e, 0 0 6px rgba(57, 255, 110, 0.5); }
+.wr-hp-lamp { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #2f4a35, #13241a); box-shadow: inset 0 0 0 1px #000; }
+.wr-hp-irow.active .wr-hp-lamp { background: radial-gradient(circle at 40% 35%, #d8ffe3, #39ff6e 55%, #15803d); box-shadow: 0 0 6px rgba(57, 255, 110, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
 /* the M475A's name: a yellow dot-matrix label the module's width (headphones-module.ts paint) */
 .wbs-mod-label.wr-hp-name { max-width: none; min-height: 18px; padding: 3px 4px; background: #0a0606; border: 0; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.55); }
