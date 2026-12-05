@@ -38,7 +38,7 @@
 }
 .bt-bay .bt-dm { max-width: none; padding: 0; background: none; box-shadow: none; font-size: 9px; }
 .bt-bay .bt-dm-sub { font-size: 6px; opacity: 0.8; }
-.bt-bay .bt-dm circle[fill="#3aa8ff"] { filter: drop-shadow(0 0 0.4px #3aa8ff); }
+.bt-bay .bt-dm .dm-dots[fill="#3aa8ff"] { filter: drop-shadow(0 0 0.4px #3aa8ff); }
 .bt-bay .bt-off .dv-strip.bt-dm-strip { opacity: 1; }
 .bt-bay .bt-off .bt-dm { opacity: 0.35; }
 /* the M498 in halves: the radio's five keys on top, five devices below a rule (bluetooth-view.ts) */
