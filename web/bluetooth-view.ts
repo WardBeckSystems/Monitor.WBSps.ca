@@ -11,6 +11,7 @@
  * Devices with no name (BLE beacons heard as an address only) are left out.
  */
 
+import { dotName } from '../../src/views/xtm/lib/dot-name';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
 
 const DAEMON = 'http://localhost:8467';
@@ -174,9 +175,8 @@ export class BluetoothView {
       const [sym, word] = kind(x);
       const sub = [word, x.rssi != null ? `${x.rssi} dBm` : '', x.battery != null ? `${x.battery}%` : ''].filter(Boolean).join(' · ');
       const cls = `${x.connected ? ' dv-live' : ''}${this.sel === x.address ? ' dv-open' : ''}${this.busy.has(x.address) ? ' bt-busy' : ''}`;
-      return `<div class="dv-row${cls}" data-row="${esc(x.address)}"><span class="dv-strip" style="--dv-name-hue:${hueOf(String(x.name).slice(0, 10).toLowerCase())}${x.paired ? ';--dv-ch-hue:210' : ''}" title="${esc(x.name)} · ${esc(x.address)}${x.paired ? ' · paired' : ''}${x.trusted ? ' · trusted' : ''}">
-          <span class="dv-name"><span class="bt-sym" aria-hidden="true">${sym}</span> ${esc(x.name)}</span>
-          <span class="dv-sub">${esc(sub)}</span>
+      return `<div class="dv-row${cls}" data-row="${esc(x.address)}"><span class="dv-strip bt-dm-strip" style="--dv-name-hue:${hueOf(String(x.name).slice(0, 10).toLowerCase())}${x.paired ? ';--dv-ch-hue:210' : ''}" title="${esc(x.name)} · ${esc(x.address)}${x.paired ? ' · paired' : ''}${x.trusted ? ' · trusted' : ''}">
+          ${dotName(`${String(x.name)}`, 14, 'bt-dm', 'blue')}${dotName(sub, 20, 'bt-dm bt-dm-sub', 'blue')}<span class="bt-sym" hidden>${sym}</span>
         </span><button type="button" class="dv-sq" data-key="${esc(x.address)}" aria-pressed="${!!x.connected}" aria-label="${x.connected ? 'Disconnect' : 'Connect'} ${esc(x.name)}"></button></div>`;
     });
     const chunks: string[][] = [];
@@ -191,7 +191,7 @@ export class BluetoothView {
     const s = this.dev(this.sel);
     const on = !!d?.available;
     const tool = (id: string, sym: string, word: string, lit: boolean, enabled: boolean) =>
-      `<div class="dv-row${lit ? ' dv-live' : ''}${enabled ? '' : ' bt-off'}"><span class="dv-strip"><span class="dv-name"><span class="bt-sym" aria-hidden="true">${sym}</span> ${word}</span></span><button type="button" class="dv-sq" data-bt="${id}" aria-pressed="${lit}" ${enabled ? '' : 'disabled'} aria-label="${word}"></button></div>`;
+      `<div class="dv-row${lit ? ' dv-live' : ''}${enabled ? '' : ' bt-off'}"><span class="dv-strip bt-dm-strip" title="${word}">${dotName(word, 8, 'bt-dm', 'blue')}<span class="bt-sym" hidden>${sym}</span></span><button type="button" class="dv-sq" data-bt="${id}" aria-pressed="${lit}" ${enabled ? '' : 'disabled'} aria-label="${word}"></button></div>`;
     this.el.querySelector('#btTools')!.innerHTML = `
       <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">BLUETOOTH</div>
       <div class="dv-m498-body">

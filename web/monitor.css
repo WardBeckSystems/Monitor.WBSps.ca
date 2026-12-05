@@ -31,3 +31,13 @@
 .bt-bay .bt-off .dv-strip { opacity: 0.5; }
 .bt-bay .bt-busy .dv-sq { border: 1px dashed #ffe14d; }
 .bt-bay .bt-sym { font-weight: 400; }
+/* the Bluetooth strips as blue dot-matrix screens (user, 2026-12-04: "these should be blue dot matrix") */
+.bt-bay .dv-strip.bt-dm-strip, .bt-bay .dv-row .dv-strip.bt-dm-strip {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 3px 5px;
+  background: #050a10 !important; border: 1px solid #000 !important; border-radius: 2px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.bt-bay .bt-dm { max-width: none; padding: 0; background: none; box-shadow: none; font-size: 9px; }
+.bt-bay .bt-dm-sub { font-size: 6px; opacity: 0.8; }
+.bt-bay .bt-dm circle[fill="#3aa8ff"] { filter: drop-shadow(0 0 0.4px #3aa8ff); }
+.bt-bay .bt-off .dv-strip.bt-dm-strip { opacity: 1; }
+.bt-bay .bt-off .bt-dm { opacity: 0.35; }

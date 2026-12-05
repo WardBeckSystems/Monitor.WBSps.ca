@@ -408,7 +408,9 @@ export class HeadphonesModule {
     }
     // INPUT: the screen says it, BACK and NEXT point either side of it
     const ring = this.el.querySelector('.wr-hp-inputs');
-    if (ring) paintStep(ring, this.inputOpts(), this.link ? String(this.link.selected()) : s.source ?? '', (v) => this.inputAttrs(v));
+    const cur = this.link ? String(this.link.selected()) : s.source ?? '';
+    // green while something plays here, red when OFF (user, 2026-12-04: "it should go from red to green")
+    if (ring) paintStep(ring, this.inputOpts(), cur, (v) => this.inputAttrs(v), cur !== '-1' && cur !== '');
     this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => b.classList.toggle('active', +b.dataset.hpCeil! === s.ceiling_db));
     this.el.querySelector('[data-hp-key="mute"]')?.classList.toggle('active', s.mute);
     this.el.querySelector('[data-hp-key="mono"]')?.classList.toggle('active', s.mono);
