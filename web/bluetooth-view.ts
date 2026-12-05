@@ -13,6 +13,7 @@
 
 import { dotName } from '../../src/views/xtm/lib/dot-name';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
+import { shownEvery } from '../../src/modules/visible-loop';
 
 const DAEMON = 'http://localhost:8467';
 const POLL_MS = 1500;
@@ -31,7 +32,7 @@ const KIND: Record<string, [string, string]> = {
 const kind = (d: any): [string, string] => KIND[d.icon] ?? (d.audio ? ['🔊', 'audio'] : ['ᛒ', d.icon ? String(d.icon).replace(/-/g, ' ') : 'device']);
 
 export class BluetoothView {
-  private timer: number | null = null;
+  private stopTimer: (() => void) | null = null;
   private d: any = null;
   private online: boolean | null = null;
   private sel = '';
@@ -104,14 +105,15 @@ export class BluetoothView {
         <section class="dv-rack" aria-label="Bluetooth devices" id="btDevices"></section>`);
     this.el.addEventListener('click', (e) => this.click(e));
     this.poll();
-    this.timer = window.setInterval(() => { if (this.el.offsetParent !== null) this.poll(); }, POLL_MS);
+    this.stopTimer?.();
+    this.stopTimer = shownEvery(this.el, POLL_MS, () => this.poll()); // lazy: only while on screen
     return this;
   }
 
   destroy(): void {
     BluetoothView.live.delete(this);
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
+    this.stopTimer?.();
+    this.stopTimer = null;
   }
 
   private poll(): void {

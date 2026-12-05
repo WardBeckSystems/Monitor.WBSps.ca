@@ -39,6 +39,7 @@ export const outputName = (o: HwOutState): string =>
 // The router's side of an M475A is the router's to define (WebRouter src/types.ts)
 import type { RouterLink } from '../../WebRouter/src';
 import { registerApiHover, type ApiTarget } from '../../src/app/api-hover';
+import { shownEvery } from '../../src/modules/visible-loop';
 import { paintStep, stepHtml, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
 export type { RouterLink };
 
@@ -100,7 +101,7 @@ const wheelArt = (id = `wrHp${++wheels}`) => `<svg class="wr-hp-wheel-art" viewB
 
 export class HeadphonesModule {
   private st: HpState | null = null;
-  private timer = 0;
+  private stopTimer: () => void = () => {};
   private turnedAt = 0;
   private pending: Record<string, unknown> | null = null;
   private busy = false;
@@ -261,10 +262,9 @@ export class HeadphonesModule {
       else if (d.hpKey === 'mute' || d.hpKey === 'mono') this.send({ [d.hpKey]: !this.st[d.hpKey] });
     });
     this.bindWheel(this.el.querySelector<HTMLElement>('.wr-hp-wheel')!);
-    window.clearInterval(this.timer);
-    const tick = () => { if (!this.el.isConnected) return window.clearInterval(this.timer); if (this.el.offsetParent !== null) void this.poll(); };
-    this.timer = window.setInterval(tick, 1000);
+    this.stopTimer();
     void this.poll();
+    this.stopTimer = shownEvery(this.el, 1000, () => void this.poll()); // lazy: only while on screen
     return this;
   }
 
@@ -453,7 +453,7 @@ export function bindSoftStart(box: HTMLInputElement | null): void {
     void fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ soft_start: box.checked }) }).catch(() => {});
   });
   read();
-  setInterval(read, 5000);
+  shownEvery(box, 5000, read); // lazy: only while the box is on screen (Settings)
   registerApiHover((el) => (el !== box && el !== box.closest('label') ? null : {
     module: 'MONITOR OVERLOAD PROTECTION', does: 'Soft start: every M475A fades up from -40 dB',
     control: 'Soft start', value: box.checked ? 'on' : 'off', range: 'soft_start: true | false',

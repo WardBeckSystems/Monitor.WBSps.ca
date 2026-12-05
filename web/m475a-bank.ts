@@ -9,9 +9,10 @@
  */
 
 import { HeadphonesModule, hpStatus, outputName, type RouterLink } from './headphones-module';
+import { shownEvery } from '../../src/modules/visible-loop';
 
 export class M475aBank {
-  private timer = 0;
+  private stopTimer: () => void = () => {};
   private key = '';
   private mods = new Map<string, HeadphonesModule>();
 
@@ -22,13 +23,9 @@ export class M475aBank {
   mount(): this {
     this.add('');
     this.mods.get('')?.setLink(this.links.cue ?? null);
-    const tick = () => {
-      if (!this.host.isConnected) return window.clearInterval(this.timer);
-      if (this.host.offsetParent !== null) void this.sync();
-    };
-    window.clearInterval(this.timer);
-    this.timer = window.setInterval(tick, 2000);
+    this.stopTimer();
     void this.sync();
+    this.stopTimer = shownEvery(this.host, 2000, () => void this.sync()); // lazy: only while on screen
     return this;
   }
 
