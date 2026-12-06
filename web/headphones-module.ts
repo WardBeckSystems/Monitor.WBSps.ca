@@ -195,12 +195,13 @@ export class HeadphonesModule {
     return this;
   }
 
-  /** INPUT as a list of red dot-matrix screens, a lamp beside each, like the IFB's INTERRUPT ORDER (user, 2026-12-05:
+  /** INPUT as a list of red dot-matrix screens (no lamps, no INPUT legend: the green screen is enough; user,
+   *  2026-12-06), first like the IFB's INTERRUPT ORDER (user, 2026-12-05:
    *  "need a list with selectors" … "dot matrix list like the ifb"; was a BACK / NEXT ring): every input at once,
    *  a click picks it, the one playing lit green (screen and lamp); pressed again it lets go (an output; Cue/HP
    *  always listens). Rows drawn by paint(). */
   private inputKeys(): string {
-    return `<div class="wbs-mod-grp wr-hp-inputs" data-title="INPUT" role="radiogroup" aria-label="${this.sink ? 'Output' : 'Headphones'} input"></div>`;
+    return `<div class="wbs-mod-grp wr-hp-inputs" role="radiogroup" aria-label="${this.sink ? 'Output' : 'Headphones'} input"></div>`;
   }
 
   /** The ring's states: the router's inputs (row -1: none) or the TAP buses ("": off, an output only). */
@@ -228,7 +229,7 @@ export class HeadphonesModule {
     this.el.innerHTML = `
       <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M475A</span></div><div class="wbs-mod-does">CUE / HEADPHONES</div>
       <div class="wbs-mod-label wr-hp-name"></div>
-      <div class="wr-chbars wr-hp-chbars" data-hp-ch hidden title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
+      <div class="wr-chbars wr-hp-chbars" data-hp-ch title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
       ${this.inputKeys()}
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
       <div class="wr-hp-wheel" role="slider" tabindex="0" aria-label="${this.sink ? 'Output' : 'Headphone'} level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
@@ -387,8 +388,9 @@ export class HeadphonesModule {
   private paintChannels(db: number[]): void {
     const box = this.el.querySelector<HTMLElement>('[data-hp-ch]');
     if (!box) return;
-    box.hidden = !db.length;
-    if (!db.length) return;
+    // always there (user, 2026-12-06: "the signal bar graphs should always be there"): two quiet bars when nothing feeds
+    if (!db.length) db = [-120, -120];
+    box.hidden = false;
     if (box.childElementCount !== db.length) {
       const names = CH_NAMES[db.length];
       box.innerHTML = db.map((_, c) => `<i title="${names?.[c] ?? `CH ${c + 1}`}"></i>`).join('');
@@ -419,7 +421,7 @@ export class HeadphonesModule {
       ins.innerHTML = opts.map(([v, l, t]) => {
         const on = v === cur;
         const attrs = Object.entries(this.inputAttrs(v)).map(([a, x]) => ` data-${a}="${esc(x)}"`).join('');
-        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attrs} role="radio" aria-checked="${on}" title="${esc(t ?? l)}${on && this.sink ? ' (press again: off)' : ''}"><i class="wr-hp-lamp"></i>${dotName(l.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
+        return `<button type="button" class="wr-hp-irow${on ? ' active' : ''}"${attrs} role="radio" aria-checked="${on}" title="${esc(t ?? l)}${on && this.sink ? ' (press again: off)' : ''}">${dotName(l.toUpperCase(), 10, '', on ? 'green' : 'red')}</button>`;
       }).join('');
     }
     this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => b.classList.toggle('active', +b.dataset.hpCeil! === s.ceiling_db));
