@@ -1,4 +1,4 @@
-/*! Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved. */
+/*! Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio */
 /** Monitor — the Monitoring rack's modules. Import web/monitor.css once alongside. */
 export { MonitorView, type MonitorOptions } from './monitor-view';
 export { M475aBank } from './m475a-bank';
