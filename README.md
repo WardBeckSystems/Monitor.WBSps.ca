@@ -20,8 +20,21 @@ MUTE silences both the router's path and the Tap's. The other outputs step throu
 To Tap, Meter, Test point). The XTM stands the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/COMS.WBSps.ca)
 in this rack too, after the M475As.
 
-The Audio Tap does the work: `/api/headphones` (`apps/hardware`), `/api/bluetooth` (`apps/bluetooth`). Polls run only
+The Audio Tap does the work: `/api/headphones` (`rust/headphones`), `/api/bluetooth` (`rust/bluetooth`). Polls run only
 while the rack is on screen. Rest the pointer on any control for its API call. The INPUT ring is the XTM's
 `src/views/xtm/lib/dot-step.ts`; theme rules live in the XTM's `css/themes/`.
+
+## Layout
+
+The face and the engine go together, one repo:
+
+| | |
+|---|---|
+| `web/` | the XTM face, mounted in [XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.ca) as `Monitor.WBSps.ca/` |
+| `rust/headphones/` | the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) plugin for the M475As (crate `wbs-headphones`, `/api/headphones`: headphones on Cue/HP and every hardware output's monitor, soft start, limiter, ceiling) |
+| `rust/bluetooth/` | the Tap plugin for Bluetooth (crate `wbs-bluetooth`, `/api/bluetooth`) |
+
+Both crates are mounted in the Tap as `modules/Monitor.WBSps.ca/` and built in its workspace (they plug into the Tap's
+`plugin/` contract).
 
 Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
