@@ -25,8 +25,8 @@
 //!   GET  /api/headphones -> {"level", "ceiling_db", "follow", "source", "mute", "mono", "sources", "headphones", "peak_db",
 //!                            "outputs": [{"sink", "label", "card", "card_name", "level", "ceiling_db", "source", "mute",
 //!                                         "mono", "hears", "feeding", "ramping", "peak_db"}]}
-//!   POST /api/headphones {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono", "soft_start"}  (Cue/HP)
-//!   POST /api/headphones {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute", "mono"}
+//!   POST /api/headphones {"level": 0-1, "ceiling_db": -24…0, "follow", "source": bus, "mute", "mono", "dim", "soft_start"}  (Cue/HP)
+//!   POST /api/headphones {"sink": "<output>", "level", "ceiling_db", "source": bus | "" (off), "mute", "mono", "dim"}
 //!
 //! The crosspoints it takes over and gives back are apps/hardware's, through `services::hardware()`.
 
@@ -61,6 +61,9 @@ pub const SOURCES: [(&str, &str); 5] = [
     ("wbs_test_point", "Test point"),
 ];
 
+/// DIM's drop, dB
+pub const DIM_DB: f64 = -20.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// The HP knob, 0..1 (taper: 0 = off, 1 = 0 dB)
@@ -71,13 +74,15 @@ pub struct Settings {
     pub source: String,
     pub mute: bool,
     pub mono: bool,
+    /// DIM: the level DIM_DB down (user, 2026-12-08: "there should be a DIM button")
+    pub dim: bool,
     /// every feed fades up from SAFE_DB (kept on the Cue/HP settings, it is every M475A's)
     pub soft_start: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { level: 0.5, ceiling_db: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, soft_start: true }
+        Settings { level: 0.5, ceiling_db: -12.0, follow: true, source: SOURCES[0].0.into(), mute: false, mono: false, dim: false, soft_start: true }
     }
 }
 
@@ -219,6 +224,9 @@ pub fn apply(s: &mut Settings, data: &serde_json::Map<String, Value>, may_be_off
     if let Some(v) = data.get("mono") {
         n.mono = v.as_bool().ok_or("mono must be true or false")?;
     }
+    if let Some(v) = data.get("dim") {
+        n.dim = v.as_bool().ok_or("dim must be true or false")?;
+    }
     if let Some(v) = data.get("soft_start") {
         n.soft_start = v.as_bool().ok_or("soft_start must be true or false")?;
     }
@@ -305,6 +313,7 @@ fn settings_from(v: Option<&Value>, d: Settings, may_be_off: bool) -> Settings {
         source: source.unwrap_or(d.source),
         mute: b("mute", d.mute),
         mono: b("mono", d.mono),
+        dim: b("dim", d.dim),
         soft_start: b("soft_start", d.soft_start),
     }
 }
@@ -333,7 +342,7 @@ fn load() -> (Settings, BTreeMap<String, OutSettings>) {
 }
 
 fn settings_json(s: &Settings) -> Value {
-    json!({"level": s.level, "ceiling_db": s.ceiling_db, "follow": s.follow, "source": s.source, "mute": s.mute, "mono": s.mono, "soft_start": s.soft_start})
+    json!({"level": s.level, "ceiling_db": s.ceiling_db, "follow": s.follow, "source": s.source, "mute": s.mute, "mono": s.mono, "dim": s.dim, "soft_start": s.soft_start})
 }
 
 fn save(g: &State) {
@@ -392,7 +401,7 @@ pub fn status() -> Value {
             json!({
                 "sink": o.sink, "label": o.label, "card": o.card, "card_name": o.card_name,
                 "level": s.settings.level, "ceiling_db": s.settings.ceiling_db, "source": s.settings.source,
-                "mute": s.settings.mute, "mono": s.settings.mono, "hears": hears,
+                "mute": s.settings.mute, "mono": s.settings.mono, "dim": s.settings.dim, "hears": hears,
                 "feeding": feed.is_some(), "ramping": ramping(feed),
                 "peak_db": (g.out_peak.get(&o.sink).copied().unwrap_or(-120.0) * 10.0).round() / 10.0,
                 "source_db": g.out_src.get(&o.sink).cloned().unwrap_or_default(),
@@ -401,7 +410,7 @@ pub fn status() -> Value {
         .collect();
     json!({
         "level": g.settings.level, "ceiling_db": g.settings.ceiling_db, "follow": g.settings.follow,
-        "source": g.settings.source, "mute": g.settings.mute, "mono": g.settings.mono, "soft_start": g.settings.soft_start,
+        "source": g.settings.source, "mute": g.settings.mute, "mono": g.settings.mono, "dim": g.settings.dim, "soft_start": g.settings.soft_start, "dim_db": DIM_DB,
         "sources": SOURCES.iter().map(|(b, l)| json!({"bus": b, "label": l})).collect::<Vec<_>>(),
         "safe_db": SAFE_DB, "ramp_s": RAMP_S, "ceiling_range": [CEILING_MIN, CEILING_MAX],
         "headphones": phones, "peak_db": (g.peak_db * 10.0).round() / 10.0, "source_db": g.src_db,
@@ -620,7 +629,8 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             .map(|s| (s, soft))
         }) else { break };
         let (knob, ceil) = (knob_db(s.level), 10f32.powf(s.ceiling_db as f32 / 20.0));
-        let gain = if s.mute { 0.0 } else { knob.map(|k| 10f32.powf(if soft { ramp_db(started.elapsed().as_secs_f64(), k) } else { k } as f32 / 20.0)).unwrap_or(0.0) };
+        let dim = if s.dim { 10f32.powf(DIM_DB as f32 / 20.0) } else { 1.0 };
+        let gain = dim * if s.mute { 0.0 } else { knob.map(|k| 10f32.powf(if soft { ramp_db(started.elapsed().as_secs_f64(), k) } else { k } as f32 / 20.0)).unwrap_or(0.0) };
         for (i, fr) in buf.chunks_exact(4 * nch).enumerate() {
             let x = |c: usize| {
                 let v = f32::from_le_bytes(fr[c * 4..c * 4 + 4].try_into().unwrap());

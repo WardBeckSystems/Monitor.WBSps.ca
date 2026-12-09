@@ -13,7 +13,7 @@
  */
 
 interface HpState {
-  level: number; ceiling_db: number; mute: boolean; mono: boolean; source: string; peak_db: number;
+  level: number; ceiling_db: number; mute: boolean; mono: boolean; dim?: boolean; source: string; peak_db: number;
   /** what its source carries, every channel (dBFS peak): six from the TAP's 5.1 points, folded to stereo at the output */
   source_db?: number[];
   sources: { bus: string; label: string }[];
@@ -25,7 +25,7 @@ interface HpState {
 }
 export interface HwOutState {
   sink: string; label: string; card: string; card_name: string; level: number; ceiling_db: number; source: string;
-  mute: boolean; mono: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
+  mute: boolean; mono: boolean; dim?: boolean; hears: string[]; feeding: boolean; ramping: boolean; peak_db: number;
   source_db?: number[];
 }
 
@@ -168,6 +168,7 @@ export class HeadphonesModule {
       const both = !!(this.link?.setMute && this.link.muted);
       return post('MUTE', onOff(s?.mute), both ? 'true | false (the router\'s Speakers mute in the page follows the key too)' : 'true | false', { mute: !s?.mute }, 'mute');
     }
+    if (d.hpKey === 'dim') return post('DIM', onOff(s?.dim), 'true | false: the level 20 dB down', { dim: !s?.dim }, 'dim');
     if (d.hpKey === 'mono') return post('MONO', onOff(s?.mono), 'true | false: L + R in both ears', { mono: !s?.mono }, 'mono');
     if (d.hpCeil !== undefined) {
       return post(`CEILING ${d.hpCeil}`, s ? `${s.ceiling_db} dBFS` : '', 'ceiling_db: -24 … 0 dBFS (keys -6 -12 -18 -24)', { ceiling_db: +d.hpCeil }, 'ceiling_db');
@@ -232,11 +233,13 @@ export class HeadphonesModule {
       <div class="wr-chbars wr-hp-chbars" data-hp-ch title="Its source, every channel (a 5.1 source is folded to stereo at this output)"></div>
       ${this.inputKeys()}
       ${this.sink ? '' : '<div class="wbs-mod-grp" data-title="HEADPHONES"><div class="wbs-sels wr-hp-list" aria-live="polite"></div></div>'}
+      <!-- MUTE · DIM · MONO over the level wheel (user, 2026-12-08: "this should be above the knob as there should be a DIM button") -->
+      <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:3">
+        <button type="button" class="wbs-key wr-hp-mute" data-hp-key="mute" title="Mute the headphones">MUTE</button>
+        <button type="button" class="wbs-key" data-hp-key="dim" title="Dim: the level 20 dB down">DIM</button>
+        <button type="button" class="wbs-key" data-hp-key="mono" title="L + R in both ears">MONO</button></div></div>
       <div class="wr-hp-wheel" role="slider" tabindex="0" aria-label="${this.sink ? 'Output' : 'Headphone'} level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
         title="${this.sink ? 'Output' : 'Headphone'} level: spin the wheel (ten turns end to end; spin faster for bigger steps), or scroll; double-click: half">${wheelArt()}</div>
-      <div class="wbs-mod-grp"><div class="wbs-keys" style="--wbs-keys:2">
-        <button type="button" class="wbs-key wr-hp-mute" data-hp-key="mute" title="Mute the headphones">MUTE</button>
-        <button type="button" class="wbs-key" data-hp-key="mono" title="L + R in both ears">MONO</button></div></div>
       <div class="wbs-mod-grp" data-title="CEILING dBFS"><div class="wbs-keys" style="--wbs-keys:2" role="radiogroup" aria-label="Loudest the headphones may ever get">${CEILINGS.map(([v, l]) =>
         `<button type="button" class="wbs-key" data-hp-ceil="${v}" title="Never louder than ${l} dBFS peak${v === -12 ? ' (normal)' : ''}">${l}</button>`).join('')}</div></div>`;
     this.el.addEventListener('click', (e) => {
@@ -262,7 +265,7 @@ export class HeadphonesModule {
       // an output's M475A lets go when its lit key is pressed again (Cue/HP always listens)
       if (d.hpSrc !== undefined) this.send({ source: this.sink && this.st.source === d.hpSrc ? '' : d.hpSrc });
       else if (d.hpCeil) this.send({ ceiling_db: +d.hpCeil });
-      else if (d.hpKey === 'mute' || d.hpKey === 'mono') this.send({ [d.hpKey]: !this.st[d.hpKey] });
+      else if (d.hpKey === 'mute' || d.hpKey === 'mono' || d.hpKey === 'dim') this.send({ [d.hpKey]: !this.st[d.hpKey] });
     });
     this.bindWheel(this.el.querySelector<HTMLElement>('.wr-hp-wheel')!);
     this.stopTimer();
@@ -427,6 +430,7 @@ export class HeadphonesModule {
     this.el.querySelectorAll<HTMLElement>('[data-hp-ceil]').forEach((b) => b.classList.toggle('active', +b.dataset.hpCeil! === s.ceiling_db));
     this.el.querySelector('[data-hp-key="mute"]')?.classList.toggle('active', s.mute);
     this.el.querySelector('[data-hp-key="mono"]')?.classList.toggle('active', s.mono);
+    this.el.querySelector('[data-hp-key="dim"]')?.classList.toggle('active', !!s.dim);
     if (Date.now() - this.turnedAt > 1500 && s.level !== this.level) {
       // turned from elsewhere: the wheel shows it spinning by as many turns
       if (this.level >= 0) this.spin += (s.level - this.level) * TURNS * 360;
