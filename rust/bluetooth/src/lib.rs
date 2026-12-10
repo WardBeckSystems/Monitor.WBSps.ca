@@ -203,9 +203,9 @@ impl Parser {
         self.info = None;
         // [NEW] / [CHG] / [DEL] events
         let Some((tag, rest)) = line.strip_prefix('[').and_then(|l| l.split_once("] ")) else {
-            if line.contains("Failed to") || line.contains("not available") || line.contains("org.bluez.Error") {
-                event(&mut s, line);
-            } else if line.contains("Pairing successful") || line.contains("Connection successful") || line.contains("Successful disconnected") {
+            // failures and successes alike go to the event list
+            if ["Failed to", "not available", "org.bluez.Error", "Pairing successful", "Connection successful", "Successful disconnected"]
+                .iter().any(|k| line.contains(k)) {
                 event(&mut s, line);
             }
             return;
@@ -369,7 +369,7 @@ fn watch_loop() {
         if expired {
             let _ = send("scan off");
         }
-        if tick % 20 == 0 {
+        if tick.is_multiple_of(20) {
             let connected: Vec<String> = st().devices.iter().filter(|(_, d)| d.connected).map(|(a, _)| a.clone()).collect();
             for a in connected {
                 let _ = send(&format!("info {a}"));

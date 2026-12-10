@@ -28,12 +28,15 @@ impl Plugin for Headphones {
         if path == "/api/headphones" {
             // {"level": 0-1, "ceiling_db": -24…0, "follow": bool}; with "sink": that hardware output's
             // own M475A (it may take over a HW OUT link, so it holds the graph lock like /api/hw)
-            return Some(wbs_plugin::reply::loads_obj(body).map(|data| match {
-                let _g = data.contains_key("sink").then(state_lock);
-                crate::set(&data)
-            } {
+            return Some(wbs_plugin::reply::loads_obj(body).map(|data| {
+                let r = {
+                    let _g = data.contains_key("sink").then(state_lock);
+                    crate::set(&data)
+                };
+                match r {
                 Ok(v) => json_reply(&v),
                 Err(e) => Reply::Json(400, py::dumps(&json!({"error": e})).into_bytes()),
+                }
             }));
         }
         None
