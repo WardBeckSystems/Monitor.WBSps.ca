@@ -52,5 +52,42 @@ impl services::Headphones for Headphones {
 /// Plug the headphones and the M475As into the host.
 pub fn plug() {
     wbs_plugin::register(&Headphones);
+    wbs_plugin::params::declare(params());
     services::provide_headphones(Box::new(Headphones));
+}
+
+/// The Cue/HP M475A's parameters, for the registry (wbs_plugin::params: IS-07, IS-12, the API card, LOGIC). The
+/// hardware outputs' own M475As come and go with their sound cards, so they are not declared.
+pub fn params() -> Vec<wbs_plugin::params::Param> {
+    use wbs_plugin::params::Param;
+    const M: &str = "headphones";
+    const A: &str = "/api/headphones";
+    let buses: Vec<&str> = crate::SOURCES.iter().map(|(b, _)| *b).collect();
+    vec![
+        Param::number(M, "headphones/level", "M475A CUE/HP · LEVEL", 0.0, 1.0, "", 0.01).read(A, "/level").write(A, r#"{"level": $v}"#),
+        Param::number(M, "headphones/ceiling", "M475A CUE/HP · CEILING", crate::CEILING_MIN, crate::CEILING_MAX, "dB", 0.5).read(A, "/ceiling_db").write(A, r#"{"ceiling_db": $v}"#),
+        Param::options(M, "headphones/input", "M475A CUE/HP · INPUT", &buses).read(A, "/source").write(A, r#"{"source": $v}"#),
+        Param::boolean(M, "headphones/follow", "M475A CUE/HP · FOLLOW").read(A, "/follow").write(A, r#"{"follow": $v}"#),
+        Param::boolean(M, "headphones/mute", "M475A CUE/HP · MUTE").read(A, "/mute").write(A, r#"{"mute": $v}"#),
+        Param::boolean(M, "headphones/mono", "M475A CUE/HP · MONO").read(A, "/mono").write(A, r#"{"mono": $v}"#),
+        Param::boolean(M, "headphones/dim", "M475A CUE/HP · DIM").read(A, "/dim").write(A, r#"{"dim": $v}"#),
+        Param::boolean(M, "headphones/soft_start", "MONITOR OVERLOAD PROTECTION").read(A, "/soft_start").write(A, r#"{"soft_start": $v}"#),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_parameter_reads_a_value_and_its_body_parses() {
+        let st = crate::status();
+        for p in super::params() {
+            let (_, ptr) = p.get.as_ref().unwrap();
+            assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
+            let probe = match &p.kind {
+                wbs_plugin::params::Kind::Enum(o) => serde_json::json!(o[0]),
+                _ => serde_json::json!(0),
+            };
+            p.body(&probe).unwrap_or_else(|e| panic!("{e}"));
+        }
+    }
 }
