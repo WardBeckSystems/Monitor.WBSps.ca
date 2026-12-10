@@ -515,7 +515,8 @@ pub fn start() {
         .name("headphones".into())
         .spawn(|| loop {
             reconcile();
-            thread::sleep(Duration::from_millis(500));
+            // asleep (wbs_common::demand) the outputs are still looked after, ten times less often
+            thread::sleep(Duration::from_millis(if wbs_common::demand::awake() { 500 } else { 5000 }));
         })
         .ok();
 }

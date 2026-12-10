@@ -83,6 +83,11 @@ fn event(s: &mut State, msg: String) {
 
 /// One command to bluetoothctl.
 fn send(cmd: &str) -> Result<(), String> {
+    // asleep, bluetoothctl is not running (wbs_common::demand): the request that wants it wakes it; wait for it
+    let t0 = Instant::now();
+    while stdin().lock().unwrap_or_else(|e| e.into_inner()).is_none() && st().reason.starts_with("asleep") && t0.elapsed() < Duration::from_secs(3) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
     let mut g = stdin().lock().unwrap_or_else(|e| e.into_inner());
     let w = g.as_mut().ok_or("Bluetooth is not running (no bluetoothctl / bluetoothd)")?;
     w.write_all(format!("{cmd}\n").as_bytes()).and_then(|_| w.flush()).map_err(|e| e.to_string())
@@ -301,6 +306,10 @@ fn client_loop() {
         if wbs_common::is_shutting_down() {
             return;
         }
+        // no bluetoothctl while nothing wants the Tap (wbs_common::demand)
+        if wbs_common::demand::wait_awake() {
+            continue;
+        }
         let child = Command::new("bluetoothctl").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
         let mut child = match child {
             Ok(c) => c,
@@ -342,13 +351,16 @@ fn client_loop() {
         }
         *stdin().lock().unwrap_or_else(|e| e.into_inner()) = None;
         let _ = child.wait();
+        let asleep = !wbs_common::demand::awake();
         {
             let mut s = st();
             s.running = false;
-            s.reason = "bluetoothctl exited (bluetoothd not running?)".into();
+            s.reason = if asleep { "asleep: nothing wants the Tap".into() } else { "bluetoothctl exited (bluetoothd not running?)".into() };
             s.controller.discovering = false;
         }
-        std::thread::sleep(Duration::from_secs(5));
+        if !asleep {
+            std::thread::sleep(Duration::from_secs(5));
+        }
     }
 }
 
@@ -358,6 +370,14 @@ fn watch_loop() {
     while !wbs_common::is_shutting_down() {
         std::thread::sleep(Duration::from_secs(1));
         tick += 1;
+        // asleep (wbs_common::demand): bluetoothctl goes (client_loop starts it again on a want)
+        if !wbs_common::demand::awake() {
+            if stdin().lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+                st().reason = "asleep: nothing wants the Tap".into();
+                let _ = send("quit");
+            }
+            continue;
+        }
         let expired = {
             let mut s = st();
             let e = s.scan_until.is_some_and(|t| Instant::now() >= t);
@@ -387,6 +407,8 @@ pub fn start() {
         st().reason = "bluetoothctl not found (install bluez)".into();
         return;
     }
+    // started on the first want (wbs_common::demand), cleared once bluetoothctl runs
+    st().reason = "asleep: nothing wants the Tap".into();
     std::thread::Builder::new().name("bluetooth".into()).spawn(client_loop).ok();
     std::thread::Builder::new().name("bluetooth-scan".into()).spawn(watch_loop).ok();
 }
