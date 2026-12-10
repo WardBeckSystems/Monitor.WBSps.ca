@@ -1,0 +1,10 @@
+{
+  "views": [
+    {"view": "monitoring", "minModules": 2, "models": ["M475A"], "selectors": {".dv-m498": 1}}
+  ],
+  "rust": {"crates": ["wbs-headphones", "wbs-bluetooth"]},
+  "api": [
+    {"path": "/api/headphones", "keys": ["level", "ceiling_db", "mute", "mono", "sources", "headphones"]},
+    {"path": "/api/bluetooth", "keys": ["available", "devices"]}
+  ]
+}
