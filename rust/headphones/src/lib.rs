@@ -119,6 +119,26 @@ pub fn find(sinks: &[Value]) -> Vec<Phones> {
         .collect()
 }
 
+/// A hardware output's own volume and mute from its M475A: the wheel (knob_db, the bottom off), DIM, MUTE.
+/// (pactl's raw volume, absolute: "-20dB" would be a step down; 65536 = 0 dB, the cubic scale: dB = 60·log10(v/65536))
+pub fn sink_vol_arg(s: &Settings) -> String {
+    match knob_db(s.level) {
+        None => "0".into(),
+        Some(k) => format!("{}", (65536.0 * 10f64.powf((k + if s.dim { DIM_DB } else { 0.0 }) / 60.0)).round() as u32),
+    }
+}
+fn sink_volume(sink: &str, s: &Settings) {
+    if wbs_common::dry_run() {
+        return;
+    }
+    let v = sink_vol_arg(s);
+    let (a, _, e) = run_cmd(&["pactl", "set-sink-volume", sink, &v]);
+    let (b, _, e2) = run_cmd(&["pactl", "set-sink-mute", sink, if s.mute { "1" } else { "0" }]);
+    if a != 0 || b != 0 {
+        wbs_log::warn("headphones", &format!("{sink}: volume {v}: {e}{e2}"));
+    }
+}
+
 /// The gain envelope of a feed `t` seconds after it started: SAFE_DB fading up to the knob.
 pub fn ramp_db(t: f64, knob: f64) -> f64 {
     if knob <= SAFE_DB || t >= RAMP_S {
@@ -465,6 +485,11 @@ fn set_output(sink: &str, data: &serde_json::Map<String, Value>) -> Result<(), S
         }
         wbs_log::info("headphones", &format!("{sink}: M475A input {} -> {}", if old.is_empty() { "off" } else { &old }, if new.is_empty() { "off" } else { &new }));
     }
+    // the level, DIM and MUTE are the output's own volume (user, 2026-12-09: "the wheel does not adjust the volume":
+    // Chrome and anything else playing straight to the output passed by the M475A's feed): every sound on it follows
+    if before.settings.level != after.settings.level || before.settings.dim != after.settings.dim || before.settings.mute != after.settings.mute {
+        sink_volume(sink, &after.settings);
+    }
     let mut g = state();
     g.outputs.insert(sink.to_string(), after);
     save(&g);
@@ -531,6 +556,20 @@ fn reconcile() {
     let sinks: Vec<Value> = if code == 0 { serde_json::from_str::<Value>(&out).ok().and_then(|v| v.as_array().cloned()).unwrap_or_default() } else { Vec::new() };
     let found = find(&sinks);
     let present = outputs_of(&sinks, &found);
+    // an output seen for the first time (the TAP started, a screen plugged in): its volume set from its M475A once
+    {
+        static SET: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+        let fresh: Vec<(String, Settings)> = {
+            let g = state();
+            let mut done = SET.lock().unwrap_or_else(|e| e.into_inner());
+            let new: Vec<String> = present.iter().map(|o| o.sink.clone()).filter(|k| !done.contains(k)).collect();
+            done.extend(new.iter().cloned());
+            new.into_iter().filter_map(|k| g.outputs.get(&k).map(|x| (k.clone(), x.settings.clone()))).collect()
+        };
+        for (k, st) in fresh {
+            sink_volume(&k, &st);
+        }
+    }
     let mut g = state();
     // What should be fed: every pair of headphones from Cue/HP's bus (while followed), and every
     // present output whose M475A has an input selected
@@ -628,9 +667,12 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
             }
             .map(|s| (s, soft))
         }) else { break };
-        let (knob, ceil) = (knob_db(s.level), 10f32.powf(s.ceiling_db as f32 / 20.0));
-        let dim = if s.dim { 10f32.powf(DIM_DB as f32 / 20.0) } else { 1.0 };
-        let gain = dim * if s.mute { 0.0 } else { knob.map(|k| 10f32.powf(if soft { ramp_db(started.elapsed().as_secs_f64(), k) } else { k } as f32 / 20.0)).unwrap_or(0.0) };
+        // an output's feed at unity: its wheel, DIM and MUTE are the output's own volume (sink_volume), so they also turn
+        // whatever else plays on it; Cue/HP's headphones keep them in the feed
+        let own = matches!(unit, Unit::Out(_));
+        let (knob, ceil) = (if own { Some(0.0) } else { knob_db(s.level) }, 10f32.powf(s.ceiling_db as f32 / 20.0));
+        let dim = if s.dim && !own { 10f32.powf(DIM_DB as f32 / 20.0) } else { 1.0 };
+        let gain = dim * if s.mute && !own { 0.0 } else { knob.map(|k| 10f32.powf(if soft { ramp_db(started.elapsed().as_secs_f64(), k) } else { k } as f32 / 20.0)).unwrap_or(0.0) };
         for (i, fr) in buf.chunks_exact(4 * nch).enumerate() {
             let x = |c: usize| {
                 let v = f32::from_le_bytes(fr[c * 4..c * 4 + 4].try_into().unwrap());
@@ -698,6 +740,18 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sink_volume_follows_the_wheel() {
+        let mut s = Settings { level: 1.0, ..Settings::default() };
+        assert_eq!(sink_vol_arg(&s), "65536");
+        s.level = 0.5; // -30 dB
+        assert_eq!(sink_vol_arg(&s), "20724");
+        s.dim = true; // -50 dB
+        assert_eq!(sink_vol_arg(&s), "9619");
+        s.level = 0.0;
+        assert_eq!(sink_vol_arg(&s), "0");
+    }
 
     #[test]
     fn finds_bluetooth_and_plugged_jacks_only() {
