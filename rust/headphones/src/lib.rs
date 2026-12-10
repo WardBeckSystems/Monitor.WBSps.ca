@@ -5,7 +5,8 @@
 //! Bluetooth headphones (`bluez_output.*`) and the wired jack (an ALSA card whose active port is its
 //! headphones port — counted only while the jack is plugged). Each feed:
 //!   - follows the headphones: starts when they connect, stops the moment they go;
-//!   - starts safe: from SAFE_DB, faded up to the HP knob over RAMP_S seconds, every time (the soft start: the
+//!   - starts safe: from SAFE_DB, faded up to the HP knob over RAMP_S seconds, every time, and again whenever its
+//!     source comes back after QUIET_S of silence (a browser tab closed and opened again) (the soft start: the
 //!     Settings check box MONITOR OVERLOAD PROTECTION, `soft_start`, on unless it is cleared; it is every M475A's);
 //!   - is pinned to its headphones (`node.dont-reconnect`): when they go it is cut, never moved to the
 //!     speakers; with no headphones Cue/HP is silent;
@@ -49,6 +50,9 @@ use wbs_plugin::services;
 /// Where a feed starts (dB) before it fades up to the knob, and how long the fade takes.
 pub const SAFE_DB: f64 = -40.0;
 pub const RAMP_S: f64 = 3.0;
+/// silence: every sample under -80 dBFS; this long of it, and the source coming back starts soft again
+pub const QUIET: f32 = 1e-4;
+pub const QUIET_S: f64 = 1.0;
 pub const CEILING_MIN: f64 = -24.0;
 pub const CEILING_MAX: f64 = 0.0;
 const RATE: u32 = 48000;
@@ -648,7 +652,10 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         return;
     };
     let (Some(mut src), Some(mut dst)) = (rec.stdout.take(), play.stdin.take()) else { return };
-    let started = Instant::now();
+    let mut started = Instant::now();
+    // the source gone quiet (a browser tab closed, a player stopped) and back: the soft start again, as if the feed
+    // had just begun (user, 2026-12-09: "when the tab goes away and comes back we need that soft start")
+    let mut quiet_since: Option<Instant> = None;
     let mut lim = Limiter::new();
     let mut buf = vec![0u8; 256 * 4 * nch]; // 256 float frames of the source's channels
     let mut out = vec![0u8; 256 * 8]; // 256 stereo float frames
@@ -669,6 +676,18 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
         }) else { break };
         // an output's feed at unity: its wheel, DIM and MUTE are the output's own volume (sink_volume), so they also turn
         // whatever else plays on it; Cue/HP's headphones keep them in the feed
+        let loud = buf.chunks_exact(4).any(|b| f32::from_le_bytes(b.try_into().unwrap()).abs() > QUIET);
+        match (loud, quiet_since) {
+            (false, None) => quiet_since = Some(Instant::now()),
+            (true, Some(q)) => {
+                if q.elapsed().as_secs_f64() >= QUIET_S {
+                    started = Instant::now();
+                    wbs_log::info("headphones", &format!("{source} back after {:.1} s quiet: fading up from {SAFE_DB} dB", q.elapsed().as_secs_f64()));
+                }
+                quiet_since = None;
+            }
+            _ => {}
+        }
         let own = matches!(unit, Unit::Out(_));
         let (knob, ceil) = (if own { Some(0.0) } else { knob_db(s.level) }, 10f32.powf(s.ceiling_db as f32 / 20.0));
         let dim = if s.dim && !own { 10f32.powf(DIM_DB as f32 / 20.0) } else { 1.0 };
