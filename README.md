@@ -16,7 +16,11 @@ new MonitorView(el, { links: webRouter.monitorLinks() }).build();   // + @import
 
 The Speakers' and Cue/HP's INPUT screens step through the router's inputs (`RouterLink`, from
 [WebRouter](https://github.com/WardBeckSystems/WebRouter)); on the Speakers the wheel is the router's speaker level and
-MUTE silences both the router's path and the Tap's. The other outputs step through the Tap's buses (Cue/HP, Speakers,
+MUTE silences both the router's path and the Tap's.
+MUTE, DIM, MONO, CEILING and the Tap's INPUT keys wait for the Tap: a dashed edge while the request is out, lit only from
+the Tap's answer. No answer in 3 s (or a refusal) and the key stays as it was while the yellow name screen blinks the dot
+alarm, e.g. NOT MUTED (the whole message, "NOT MUTED: TAP did not answer", its tooltip); with the Tap away the keys still
+take a press and say so. An output's OFF is its own row, last and never lit; a lit row pressed again stays. The other outputs step through the Tap's buses (Cue/HP, Speakers,
 To Tap, Meter, Test point). The XTM stands the two IFBs from [COMS.WBSps.ca](https://github.com/WardBeckSystems/COMS.WBSps.ca)
 in this rack too, after the M475As.
 

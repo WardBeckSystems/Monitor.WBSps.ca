@@ -17,6 +17,12 @@
 .wr-hp-mod .wr-hp-list:has(> .wr-hp-none)::before { display: none; } /* no phones: no strip, just the words */
 .wr-hp-mod .wr-hp-none { align-self: center; }
 .wr-hp-mod.wr-hp-off > :not(.wbs-mod-top) { opacity: 0.35; pointer-events: none; }
+/* the TAP away: MUTE / DIM / MONO still take a press and say it failed (product audit 2026-12-10); the alarm stays bright */
+.wr-hp-mod.wr-hp-off > .wr-hp-keys { pointer-events: auto; }
+.wr-hp-mod.wr-hp-off > .wr-hp-name.dm-alarm { opacity: 1; }
+.wbs-mod-label.wr-hp-name.dm-alarm { aspect-ratio: auto; height: auto; padding: 3px 4px; } /* both lines of the alarm */
+/* an on-air key waiting for the TAP's answer: a dashed edge, never lit before the answer */
+.wr-hp-mod .wr-hp-wait { outline: 1px dashed currentColor; outline-offset: -3px; }
 .wr-hp-mod .wr-hp-mute.active { background: radial-gradient(circle at 45% 35%, #fecaca, #ef4444 60%, #991b1b); color: #fff; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6); }
 /* Sticky south (user, 2026-12-01): INPUT at the top; the wheel, MUTE / MONO and CEILING at the foot of every
    M475A, so they line up across the modules whatever the INPUT list's length. */
