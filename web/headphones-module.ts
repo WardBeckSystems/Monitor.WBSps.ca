@@ -450,10 +450,13 @@ export class HeadphonesModule {
       // the TAP away: nothing it does is lit (if it glows it goes)
       this.el.querySelectorAll('[data-hp-key], [data-hp-ceil]').forEach((b) => b.classList.remove('active'));
       this.el.querySelectorAll('[data-hp-key]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      // and its name screen says why, in the house words (product review S17, XTM#54); an alarm still wins
+      if (!this.alarm) setDotName(name, 'NO TAP', 8, 'yellow');
       return;
     }
-    // the output's name: a label, so yellow dot matrix, 8 characters (user, 2026-12-05: "should be dot matrix yellow label")
-    if (s.name && !this.alarm) setDotName(name, s.name, 8, 'yellow');
+    // the output's name: a label, so yellow dot matrix, 8 characters (user, 2026-12-05: "should be dot matrix yellow label");
+    // set whenever no alarm shows, an empty name too, so NO TAP never sticks once the TAP is back
+    if (!this.alarm) setDotName(name, s.name ?? '', 8, 'yellow');
     if (this.link) {
       if (this.link.muted) {
         s.mute = this.link.muted() && this.tapMute;

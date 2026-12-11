@@ -168,7 +168,9 @@ export class BluetoothView {
     this.key = key;
     const devs: any[] = (d?.devices ?? []).filter((x: any) => x.named);
     if (this.sel && !devs.some((x) => x.address === this.sel)) this.sel = '';
-    const empty = this.online === false ? 'The TAP is not running on this machine'
+    // the TAP away: the radio's screen says NO TAP (the M475A's words, XTM#54), the sentence only as its tooltip
+    const away = this.online === false;
+    const empty = away ? ''
       : d && !d.available ? esc(d.reason ?? 'No Bluetooth') : d?.scanning ? 'Scanning…' : 'Press SCAN';
 
     // An M498 per 8 devices; more devices, more modules
@@ -195,18 +197,18 @@ export class BluetoothView {
     // The radio: M451 rows, a scribble strip (symbol + full word) beside its latching key
     const s = this.dev(this.sel);
     const on = !!d?.available;
-    const tool = (id: string, sym: string, word: string, lit: boolean, enabled: boolean) =>
-      `<div class="dv-row${lit ? ' dv-live' : ''}${enabled ? '' : ' bt-off'}"><span class="dv-strip bt-dm-strip" title="${word}">${dotName(word, 8, 'bt-dm', 'blue')}<span class="bt-sym" hidden>${sym}</span></span><button type="button" class="dv-sq" data-bt="${id}" aria-pressed="${lit}" ${enabled ? '' : 'disabled'} aria-label="${word}"></button></div>`;
+    const tool = (id: string, sym: string, word: string, lit: boolean, enabled: boolean, screen = word, tip = word) =>
+      `<div class="dv-row${lit ? ' dv-live' : ''}${enabled ? '' : ' bt-off'}"><span class="dv-strip bt-dm-strip" title="${tip}">${dotName(screen, 8, 'bt-dm', 'blue')}<span class="bt-sym" hidden>${sym}</span></span><button type="button" class="dv-sq" data-bt="${id}" aria-pressed="${lit}" ${enabled ? '' : 'disabled'} aria-label="${word}"></button></div>`;
     this.el.querySelector('#btTools')!.innerHTML = `
       <div class="dv-m498-top"><span>WBS</span><i class="dv-screw"></i><span>M498</span></div><div class="wbs-mod-does">BLUETOOTH</div>
       <div class="bt-half"><div class="dv-m498-body">
         ${tool('scan', '🔍', 'Scan', !!d?.scanning, on && !!d?.controller?.powered)}
-        ${tool('power', '⏻', 'Radio', !!d?.controller?.powered, on)}
+        ${away ? tool('power', '⏻', 'Radio', false, false, 'NO TAP', 'The TAP is not running on this machine') : tool('power', '⏻', 'Radio', !!d?.controller?.powered, on)}
         ${tool('pair', '🔗', 'Pair', !!s?.paired, on && !!s)}
         ${tool('trust', '✔', 'Trust', !!s?.trusted, on && !!s)}
         ${tool('forget', '✖', 'Forget', false, on && !!s && (s.paired || s.trusted))}
       </div></div>
-      <div class="bt-half bt-devs"><div class="dv-m498-body">${first.length ? first.join('') : `<div class="dv-empty">${empty}</div>`}</div></div>
+      <div class="bt-half bt-devs"><div class="dv-m498-body">${first.length ? first.join('') : empty ? `<div class="dv-empty">${empty}</div>` : ''}</div></div>
       <i class="dv-screw dv-screw-bottom"></i>`;
   }
 }
