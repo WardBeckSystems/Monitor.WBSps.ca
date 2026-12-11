@@ -1,7 +1,7 @@
 {
   "views": [
     {"view": "monitoring", "minModules": 1, "models": ["M475A"], "selectors": {".dv-m498": 1, ".wr-hp-mod": 1},
-     "press": [{"click": ".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-mute", "tapDown": true, "unlit": true, "alarm": ".wr-hp-name.dm-alarm", "text": "NOT MUTED: TAP did not answer"}]}
+     "press": [{"click": ".wr-hp-mod[data-hp-sink=\"\"] .wr-hp-mute", "tapDown": true, "unlit": true, "alarm": ".wr-hp-name.dm-alarm", "text": "NOT MUTED: TAP did not answer", "alert": "NOT MUTED: TAP did not answer"}]}
   ],
   "rust": {"crates": ["wbs-headphones", "wbs-bluetooth"]},
   "api": [
