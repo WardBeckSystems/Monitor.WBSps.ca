@@ -270,7 +270,6 @@ export class HeadphonesModule {
     });
     this.bindWheel(this.el.querySelector<HTMLElement>('.wr-hp-wheel')!);
     this.stopTimer();
-    void this.poll();
     this.stopTimer = shownEvery(this.el, 1000, () => void this.poll()); // lazy: only while on screen
     return this;
   }

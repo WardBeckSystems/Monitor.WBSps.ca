@@ -104,7 +104,6 @@ export class BluetoothView {
         <section class="dv-m498 bt-tools" aria-label="Bluetooth radio" id="btTools"></section>
         <section class="dv-rack" aria-label="More Bluetooth devices" id="btDevices"></section>`);
     this.el.addEventListener('click', (e) => this.click(e));
-    this.poll();
     this.stopTimer?.();
     this.stopTimer = shownEvery(this.el, POLL_MS, () => this.poll()); // lazy: only while on screen
     return this;
