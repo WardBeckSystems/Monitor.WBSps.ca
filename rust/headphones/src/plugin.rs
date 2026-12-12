@@ -10,8 +10,12 @@ use wbs_pyshim as py;
 struct Headphones;
 
 impl Plugin for Headphones {
+    wbs_plugin::endpoints!();
     fn name(&self) -> &'static str {
         "headphones"
+    }
+    fn devices(&self) -> Vec<wbs_plugin::Device> {
+        crate::devices()
     }
     /// Headphones on Cue/HP and every hardware output's M475A: the watcher that follows them
     fn start(&self) {

@@ -459,6 +459,38 @@ pub fn status() -> Value {
     v
 }
 
+/// The devices the module made (GET /api/plugins): the controller, then every device paired or connected (not every
+/// one a scan heard). Cheap: the state under its lock.
+pub fn devices() -> Vec<wbs_plugin::Device> {
+    devices_of(&st())
+}
+
+fn devices_of(s: &State) -> Vec<wbs_plugin::Device> {
+    use wbs_plugin::Device;
+    let mut v = vec![Device {
+        id: "controller".into(),
+        label: if s.controller.name.is_empty() { "BLUETOOTH".into() } else { s.controller.name.clone() },
+        kind: "bluetooth-controller".into(),
+        on: s.running && s.controller.powered,
+        endpoints: vec!["/api/bluetooth".into()],
+        extra: json!({"address": s.controller.address, "scanning": s.scan_until.is_some(), "devices": s.devices.len()}),
+        ..Default::default()
+    }];
+    v.extend(s.devices.iter().filter(|(_, d)| d.paired || d.connected).map(|(a, d)| {
+        let j = device_json(a, d);
+        Device {
+            id: format!("bt-{a}"),
+            label: j["name"].as_str().filter(|n| !n.is_empty()).unwrap_or(a).to_string(),
+            kind: if d.audio { "bluetooth-audio".into() } else { "bluetooth-device".into() },
+            on: d.connected,
+            endpoints: vec![format!("/api/bluetooth#{a}")],
+            extra: j,
+            ..Default::default()
+        }
+    }));
+    v
+}
+
 pub fn control(body: &Map<String, Value>) -> Result<Value, String> {
     if let Some(on) = body.get("scan").and_then(Value::as_bool) {
         send(if on { "scan on" } else { "scan off" })?;
@@ -530,6 +562,17 @@ pub fn control(body: &Map<String, Value>) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn devices_the_controller_then_paired_ones() {
+        let mut s = State::default();
+        assert_eq!(devices_of(&s).iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["controller"]);
+        s.devices.insert("AA:BB:CC:DD:EE:01".into(), Device { name: "Phones".into(), paired: true, audio: true, ..Default::default() });
+        s.devices.insert("AA:BB:CC:DD:EE:02".into(), Device { name: "Nearby".into(), ..Default::default() });
+        let d = devices_of(&s);
+        assert_eq!(d.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["controller", "bt-AA:BB:CC:DD:EE:01"]);
+        assert_eq!((d[1].label.as_str(), d[1].kind.as_str()), ("Phones", "bluetooth-audio"));
+    }
 
     #[test]
     fn cleans_prompts_and_colours() {

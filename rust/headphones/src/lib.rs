@@ -307,11 +307,18 @@ struct State {
     out_src: HashMap<String, Vec<f64>>,
 }
 
+static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+
+impl State {
+    fn new(settings: Settings, outputs: BTreeMap<String, OutSettings>) -> State {
+        State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_db: -120.0, out_peak: HashMap::new(), src_db: Vec::new(), out_src: HashMap::new() }
+    }
+}
+
 fn state() -> MutexGuard<'static, State> {
-    static S: OnceLock<Mutex<State>> = OnceLock::new();
-    S.get_or_init(|| {
+    STATE.get_or_init(|| {
         let (settings, outputs) = load();
-        Mutex::new(State { settings, outputs, present: Vec::new(), connected: Vec::new(), feeds: HashMap::new(), peak_db: -120.0, out_peak: HashMap::new(), src_db: Vec::new(), out_src: HashMap::new() })
+        Mutex::new(State::new(settings, outputs))
     })
     .lock()
     .unwrap_or_else(|e| e.into_inner())
@@ -395,6 +402,45 @@ fn raw_links() -> Vec<(String, String)> {
         .into_iter()
         .filter_map(|(_, src, sink, _)| src.strip_suffix(".monitor").map(|b| (b.to_string(), sink)))
         .collect()
+}
+
+/// The devices the module made (GET /api/plugins): the Cue/HP M475A (feeding every pair of headphones), then each
+/// hardware output's own M475A. Cheap: the state under its lock (no pactl); before the watcher is up, Cue/HP alone, idle.
+pub fn devices() -> Vec<wbs_plugin::Device> {
+    match STATE.get() {
+        Some(m) => devices_of(&m.lock().unwrap_or_else(|e| e.into_inner())),
+        None => devices_of(&State::new(Settings::default(), BTreeMap::new())),
+    }
+}
+
+fn devices_of(g: &State) -> Vec<wbs_plugin::Device> {
+    use wbs_plugin::Device;
+    let mut v = vec![Device {
+        id: "cue-hp".into(),
+        label: "M475A CUE/HP".into(),
+        kind: "monitor".into(),
+        on: g.feeds.keys().any(|k| k.starts_with("hp:")),
+        reads: vec![g.settings.source.clone()],
+        endpoints: vec!["/api/headphones".into()],
+        extra: json!({"level": g.settings.level, "ceiling_db": g.settings.ceiling_db, "mute": g.settings.mute,
+            "headphones": g.connected.iter().map(|p| json!({"sink": p.sink, "label": p.label, "kind": p.kind})).collect::<Vec<_>>()}),
+        ..Default::default()
+    }];
+    let d = OutSettings::default();
+    v.extend(g.present.iter().map(|o| {
+        let s = &g.outputs.get(&o.sink).unwrap_or(&d).settings;
+        Device {
+            id: format!("m475a:{}", o.sink),
+            label: format!("M475A {}", o.label),
+            kind: "monitor".into(),
+            on: g.feeds.contains_key(&format!("out:{}", o.sink)),
+            reads: (!s.source.is_empty()).then(|| s.source.clone()).into_iter().collect(),
+            endpoints: vec![format!("/api/headphones#{}", o.sink)],
+            extra: json!({"sink": o.sink, "card": o.card, "card_name": o.card_name, "level": s.level, "mute": s.mute}),
+            ..Default::default()
+        }
+    }));
+    v
 }
 
 pub fn status() -> Value {
@@ -760,6 +806,17 @@ fn feed(unit: Unit, sink: &str, source: &str, stop: Arc<AtomicBool>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn devices_cue_hp_then_each_output() {
+        let mut g = State::new(Settings::default(), BTreeMap::new());
+        assert_eq!(devices_of(&g).iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["cue-hp"]);
+        g.present.push(HwOut { sink: "alsa_output.usb".into(), label: "USB Audio".into(), card: "1".into(), card_name: "USB".into() });
+        let d = devices_of(&g);
+        assert_eq!(d.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["cue-hp", "m475a:alsa_output.usb"]);
+        assert!(d.iter().all(|d| d.kind == "monitor"));
+        assert_eq!(d[0].reads, ["wbs_hw2"]);
+    }
 
     #[test]
     fn sink_volume_follows_the_wheel() {

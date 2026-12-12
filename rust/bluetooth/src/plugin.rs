@@ -7,8 +7,12 @@ use wbs_plugin::{json_reply, Plugin, RouteResult};
 struct Bluetooth;
 
 impl Plugin for Bluetooth {
+    wbs_plugin::endpoints!();
     fn name(&self) -> &'static str {
         "bluetooth"
+    }
+    fn devices(&self) -> Vec<wbs_plugin::Device> {
+        crate::devices()
     }
     fn start(&self) {
         crate::start();
